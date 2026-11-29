@@ -163,3 +163,19 @@ def test_build_dataset_keeps_samples_with_dots_in_name() -> None:
         _FAKE_YAML_TRAIN_VAL_ONLY, {"val": ["/fake/dataset/labels/val/img1.txt"]}
     )
     assert list(dataset.index) == ["img1"]
+
+
+def test_build_dataset_keeps_samples_with_same_name_in_different_splits() -> None:
+    """Samples with the same file name in different splits must not overwrite each other."""
+    dataset, _, _ = _make_patched_build_dataset(
+        _FAKE_YAML_TRAIN_VAL_ONLY,
+        {
+            "train": ["/fake/dataset/labels/train/img1.txt"],
+            "val": ["/fake/dataset/labels/val/img1.txt"],
+        },
+    )
+
+    assert len(dataset) == 2
+    assert dataset["split"].value_counts().to_dict() == {"train": 1, "val": 1}
+    assert "img1" in dataset.index
+    assert "val_img1" in dataset.index

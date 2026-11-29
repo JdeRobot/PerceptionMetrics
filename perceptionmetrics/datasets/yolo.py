@@ -73,6 +73,14 @@ def build_dataset(
                 # "IMG_0001_jpg.rf.<hash>.jpg", and cutting at the first dot gives
                 # every augmented copy the same key, so all but one get dropped
                 sample_name = os.path.splitext(os.path.basename(image_fname))[0]
+                # The same file name can appear in more than one split, so add
+                # the split as a prefix to avoid overwriting the existing sample
+                if sample_name in dataset and dataset[sample_name][2] != split:
+                    logging.warning(
+                        f"Sample '{sample_name}' appears in more than one split, "
+                        f"renaming it to '{split}_{sample_name}'"
+                    )
+                    sample_name = f"{split}_{sample_name}"
                 dataset[sample_name] = (
                     os.path.relpath(image_fname, dataset_dir),
                     os.path.relpath(label_fname, dataset_dir),
