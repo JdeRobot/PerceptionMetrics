@@ -1,3 +1,4 @@
+import logging
 from typing import OrderedDict
 from pycocotools.coco import COCO
 import os
@@ -94,6 +95,15 @@ def build_coco_dataset(
         img_info = coco.loadImgs(img_id)[0]
         # splitext keeps dots in the stem, see yolo.build_dataset
         sample_name = os.path.splitext(os.path.basename(img_info["file_name"]))[0]
+        # The same file name can appear in different subfolders, so use the
+        # relative path instead to avoid overwriting the existing sample
+        if sample_name in dataset:
+            new_name = os.path.splitext(img_info["file_name"])[0].replace("/", "_")
+            logging.warning(
+                f"Sample '{sample_name}' appears more than once, "
+                f"renaming it to '{new_name}'"
+            )
+            sample_name = new_name
         dataset[sample_name] = (
             img_info["file_name"],
             str(img_id),
