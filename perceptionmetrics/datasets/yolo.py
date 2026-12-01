@@ -126,7 +126,7 @@ def build_dataset(
                 for label_fname in glob(os.path.join(labels_dir, "*.txt")):
                     label_basename = os.path.basename(label_fname)
                     image_basename = label_basename.replace(".txt", f".{im_ext}")
-                    image_fname = os.path.join(sp, image_basename)
+                    image_fname = _find_image_fname(os.path.join(sp, image_basename))
 
                     _add_to_dataset(image_fname, label_fname, split)
 
@@ -135,6 +135,31 @@ def build_dataset(
     dataset.attrs = {"ontology": ontology}
 
     return dataset, ontology, dataset_dir
+
+
+IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "bmp", "tif", "tiff", "webp")
+
+
+def _find_image_fname(image_fname: str) -> str:
+    """Find the image for a label when it uses another extension than the expected one
+
+    YOLO datasets often mix extensions (e.g. ".jpg", ".jpeg" and ".png"), so if
+    the given file does not exist, the same name is tried with other common image
+    extensions, in lower and upper case.
+
+    :param image_fname: Expected image path
+    :type image_fname: str
+    :return: Path of the existing image, or the given path if none is found
+    :rtype: str
+    """
+    if os.path.isfile(image_fname):
+        return image_fname
+    stem = os.path.splitext(image_fname)[0]
+    for ext in IMAGE_EXTENSIONS:
+        for candidate in (f"{stem}.{ext}", f"{stem}.{ext.upper()}"):
+            if os.path.isfile(candidate):
+                return candidate
+    return image_fname
 
 
 class YOLODataset(ImageDetectionDataset):
@@ -179,7 +204,7 @@ class YOLODataset(ImageDetectionDataset):
         image_fname = fname.replace(".txt", f".{self.im_ext}")
         image_fname = image_fname.replace("labels", "images")
         if image_size is None:
-            image_size = Image.open(image_fname).size
+            image_size = Image.open(_find_image_fname(image_fname)).size
 
         boxes = []
         category_indices = []
