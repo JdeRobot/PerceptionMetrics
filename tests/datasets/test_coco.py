@@ -62,3 +62,21 @@ def test_build_coco_dataset_keeps_samples_with_dots_in_name(tmp_path):
     assert list(dataset["annotation"]) == ["1", "2", "3", "4"]
     assert "IMG_0001_jpg.rf.8b21d04aa9" in dataset.index
     assert "plain" in dataset.index
+
+
+def test_build_coco_dataset_keeps_samples_with_same_name_in_subfolders(tmp_path):
+    """Images with the same file name in different subfolders must not
+    overwrite each other.
+
+    :param tmp_path: pytest temporary directory
+    :type tmp_path: pathlib.Path
+    """
+    names = ["cam_a/000001.jpg", "cam_b/000001.jpg"]
+    ann_file, image_dir = _write_coco(tmp_path, names)
+
+    dataset, _ = build_coco_dataset(ann_file, image_dir, split="val")
+
+    assert len(dataset) == 2
+    assert list(dataset["annotation"]) == ["1", "2"]
+    assert "000001" in dataset.index
+    assert "cam_b_000001" in dataset.index
