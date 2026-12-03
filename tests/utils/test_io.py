@@ -27,6 +27,13 @@ def test_read_yaml():
         assert result == {"key1": "value1", "key2": "value2"}
 
 
+# Test read_yaml with non-ASCII content (fails on Windows without encoding="utf-8")
+def test_read_yaml_utf8(tmp_path):
+    yaml_path = tmp_path / "utf8.yaml"
+    yaml_path.write_text("# YOLO 🚀 ├── └── ←\nname: café\n", encoding="utf-8")
+    assert read_yaml(str(yaml_path)) == {"name": "café"}
+
+
 # Test read_json
 def test_read_json():
     mock_json = json.dumps({"key": "value"})
