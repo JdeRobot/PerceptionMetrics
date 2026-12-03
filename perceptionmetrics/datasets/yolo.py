@@ -87,7 +87,7 @@ def build_dataset(
                 if not os.path.isfile(sp):
                     continue
 
-                with open(sp, "r") as f:
+                with open(sp, "r", encoding="utf-8") as f:
                     image_lines = [
                         line.strip() for line in f.readlines() if line.strip()
                     ]
