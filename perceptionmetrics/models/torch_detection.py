@@ -140,6 +140,14 @@ def get_computational_cost(
     return pd.DataFrame.from_dict(result)
 
 
+# torchvision < 0.16 names this transform SanitizeBoundingBox
+_SanitizeBoxes = getattr(
+    transforms,
+    "SanitizeBoundingBoxes",
+    getattr(transforms, "SanitizeBoundingBox", None),
+)
+
+
 class ImageDetectionTorchDataset(Dataset):
     """Dataset for image detection PyTorch models
 
@@ -212,6 +220,10 @@ class ImageDetectionTorchDataset(Dataset):
 
         if self.transform:
             image, target = self.transform(image, target)
+            # Transforms such as CenterCrop keep boxes that fall outside the output
+            # as empty boxes (e.g. [0, 0, 0, 0]). They can never be matched, so drop
+            # them together with their labels instead of counting them as misses.
+            image, target = _SanitizeBoxes()(image, target)
 
         return self.dataset.dataset.index[idx], image, target
 
