@@ -253,31 +253,70 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
         if isinstance(model, str):
             assert os.path.isfile(model), "Torch model file not found"
             model_fname = model
+
+            torchscript_loaded = False
+            original_device = self.device
+
             try:
-                model = torch.jit.load(model, map_location=self.device)
+                model = torch.jit.load(model_fname, map_location=self.device)
                 model_type = "compiled"
-            except Exception:
+                torchscript_loaded = True
+
+            except Exception as e:
+                # MPS may not support certain operations or data types.
+                # Retry TorchScript loading on CPU if MPS loading fails.
+                if self.device.type == "mps":
+                    print(
+                        f"TorchScript loading on MPS failed: {e}. "
+                        "Retrying on CPU."
+                    )
+                    self.device = torch.device("cpu")
+
+                    try:
+                        model = torch.jit.load(
+                            model_fname, map_location=self.device
+                        )
+                        model_type = "compiled"
+                        torchscript_loaded = True
+                    except Exception as cpu_error:
+                        print(
+                            f"TorchScript loading on CPU also failed: "
+                            f"{cpu_error}"
+                        )
+                        self.device = original_device
+
+            if not torchscript_loaded:
                 try:
-                    loaded = torch.load(model, map_location=self.device, weights_only=False)
+                    loaded = torch.load(
+                        model_fname,
+                        map_location=self.device,
+                        weights_only=False,
+                    )
+
                     # Handle Ultralytics/YOLO-style dict checkpoints
                     if isinstance(loaded, dict):
                         candidate = loaded.get("ema") or loaded.get("model")
                         if candidate is None or not hasattr(candidate, "forward"):
                             raise ValueError(
-                                """
-                                The loaded .pt file is a dictionary but doesn't contain a valid model under keys 'model' or 'ema'. Please export to TorchScript for better compatibility.
-                                """
+                                "The loaded .pt file is a dictionary but "
+                                "doesn't contain a valid model under keys "
+                                "'model' or 'ema'. Please export to TorchScript "
+                                "for better compatibility."
                             )
                         model = candidate
                     else:
                         model = loaded
+
                     model_type = "native"
+
                 # Fallback for missing Ultralytics dependency
                 except (ModuleNotFoundError, AttributeError) as e:
                     raise ImportError(
-                        f"Failed to load native .pt model. This often happens if the 'ultralytics' "
-                        f"library is missing or incompatible. \nOriginal error: {e}\n"
-                        f"SUGGESTION: 'pip install ultralytics' or export your model to TorchScript."
+                        f"Failed to load native .pt model. This often happens "
+                        f"if the 'ultralytics' library is missing or incompatible."
+                        f"\nOriginal error: {e}\n"
+                        f"SUGGESTION: 'pip install ultralytics' or export "
+                        f"your model to TorchScript."
                     ) from e
 
         # Init parent class
