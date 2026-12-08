@@ -1,5 +1,6 @@
 from collections import OrderedDict
 from itertools import zip_longest
+import logging
 import os
 import random
 from typing import Optional, Tuple
@@ -105,6 +106,14 @@ def build_dataset(
             assert os.path.isfile(label_fname), f"Label file not found: {label_fname}"
 
             sample_name = "_".join(sample_matches)
+            # The same sample name can appear in more than one split, so add
+            # the split as a prefix to avoid overwriting the existing sample
+            if sample_name in dataset and dataset[sample_name][2] != split:
+                logging.warning(
+                    f"Sample '{sample_name}' appears in more than one split, "
+                    f"renaming it to '{split}_{sample_name}'"
+                )
+                sample_name = f"{split}_{sample_name}"
             dataset[sample_name] = (data_fname, label_fname, split)
 
     return dataset, ontology
