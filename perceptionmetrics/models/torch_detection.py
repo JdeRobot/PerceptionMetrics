@@ -255,6 +255,7 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
             model_fname = model
 
             torchscript_loaded = False
+            original_device = self.device
 
             try:
                 model = torch.jit.load(model_fname, map_location=self.device)
@@ -282,6 +283,7 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
                             f"TorchScript loading on CPU also failed: "
                             f"{cpu_error}"
                         )
+                        self.device = original_device
 
             if not torchscript_loaded:
                 try:
