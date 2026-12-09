@@ -1,5 +1,4 @@
 import json
-import json
 
 from perceptionmetrics.datasets.generic import build_dataset
 
