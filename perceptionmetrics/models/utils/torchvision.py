@@ -12,6 +12,17 @@ def postprocess_detection(
     :return: Dictionary with keys 'boxes', 'labels', and 'scores'.
     :rtype: dict
     """
+    if not isinstance(output, dict) and hasattr(output, "shape"):
+        from perceptionmetrics.models.utils.yolo import (
+            postprocess_detection as yolo_postprocess_detection,
+        )
+
+        return yolo_postprocess_detection(
+            output,
+            confidence_threshold=confidence_threshold,
+            max_detections=max_detections,
+        )
+
     if confidence_threshold > 0:
         keep_mask = output["scores"] >= confidence_threshold
         output = {

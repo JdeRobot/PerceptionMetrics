@@ -14,6 +14,14 @@ def browse_dataset_path():
         st.session_state.dataset_path = folder
 
 
+def _infer_default_model_format(filename: str) -> str:
+    """Infer default model format from an uploaded model filename."""
+    lower = filename.lower()
+    if lower.endswith(".pt") or "yolo" in lower:
+        return "YOLO"
+    return "torchvision"
+
+
 def render_image_detection_sidebar(available_devices):
     """Render the sidebar for the image detection task in Streamlit.
     :param available_devices: List of available devices for model inference
@@ -60,6 +68,15 @@ def render_image_detection_sidebar(available_devices):
             help="Upload your trained model file.",
             max_upload_size=1024,
         )
+        uploaded_model = st.session_state.get("model_file")
+        if (
+            uploaded_model is not None
+            and st.session_state.get("_last_model_file_name") != uploaded_model.name
+        ):
+            st.session_state["_last_model_file_name"] = uploaded_model.name
+            st.session_state["model_format"] = _infer_default_model_format(
+                uploaded_model.name
+            )
         st.file_uploader(
             "Ontology File (.json)",
             type=["json"],
