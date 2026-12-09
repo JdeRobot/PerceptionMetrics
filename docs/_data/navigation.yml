@@ -20,14 +20,20 @@ docs:
   - title: Guides
     url: /guides/
     children:
+      - title: Usage
+        url: /usage/
       - title: Datasets and data formats
         url: /datasets/
       - title: Models
         url: /models/
       - title: CLI
         url: /usage/#command-line-interface
+      - title: GUI
+        url: /gui/
       - title: Metrics
         url: /metrics/
+      - title: Compatibility
+        url: /compatibility/
   - title: Python API Reference
     url: /py_docs/build/html/index.html
 
