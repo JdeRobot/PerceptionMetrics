@@ -491,7 +491,7 @@ class TensorflowImageSegmentationModel(ImageSegmentationModel):
         else:
             size_mb = None
 
-        n_params = sum(np.prod(var.shape) for var in self.model.variables.variables)
+        n_params = sum(np.prod(var.shape) for var in self.model.variables)
 
         # Measure inference time with GPU synchronization
         for _ in range(warm_up_runs):
