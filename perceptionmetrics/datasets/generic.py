@@ -105,6 +105,15 @@ def build_dataset(
             assert os.path.isfile(label_fname), f"Label file not found: {label_fname}"
 
             sample_name = "_".join(sample_matches)
+
+            if sample_name in dataset:
+                original_name = sample_name
+                suffix = 2
+
+                while sample_name in dataset:
+                    sample_name = f"{original_name}__{suffix}"
+                    suffix += 1
+
             dataset[sample_name] = (data_fname, label_fname, split)
 
     return dataset, ontology
