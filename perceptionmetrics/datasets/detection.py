@@ -111,6 +111,7 @@ class ImageDetectionDataset(DetectionDataset):
         # Determine the evaluation ontology and build a LUT if needed
         eval_ontology = self.ontology
         lut_ontology = None
+        mapped_src_indices = None
 
         if pred_ontology is None:
             pred_ontology = self.ontology
@@ -126,9 +127,17 @@ class ImageDetectionDataset(DetectionDataset):
                 lut_ontology = uc.get_ontology_conversion_lut(
                     self.ontology, pred_ontology, ontology_translation
                 )
+                mapped_src_indices = np.array(
+                    uc.get_mapped_ontology_indices(self.ontology, ontology_translation),
+                    dtype=np.int64,
+                )
             else:
                 lut_ontology = uc.get_ontology_conversion_lut(
                     pred_ontology, self.ontology, ontology_translation
+                )
+                mapped_src_indices = np.array(
+                    uc.get_mapped_ontology_indices(pred_ontology, ontology_translation),
+                    dtype=np.int64,
                 )
 
         n_classes = len(eval_ontology)
@@ -187,12 +196,17 @@ class ImageDetectionDataset(DetectionDataset):
             pred_labels = np.array(pred_labels, dtype=np.int64)
             pred_scores = np.array(pred_scores, dtype=np.float32)
 
-            # Apply ontology translation
+            # Apply ontology translation, dropping unmapped classes
             if lut_ontology is not None:
                 if translation_direction == "dataset_to_model":
-                    gt_labels = lut_ontology[gt_labels]
+                    valid_mask = np.isin(gt_labels, mapped_src_indices)
+                    gt_boxes = gt_boxes[valid_mask]
+                    gt_labels = lut_ontology[gt_labels[valid_mask]]
                 else:
-                    pred_labels = lut_ontology[pred_labels]
+                    valid_mask = np.isin(pred_labels, mapped_src_indices)
+                    pred_boxes = pred_boxes[valid_mask]
+                    pred_labels = lut_ontology[pred_labels[valid_mask]]
+                    pred_scores = pred_scores[valid_mask]
 
             metrics_factory.update(
                 gt_boxes, gt_labels, pred_boxes, pred_labels, pred_scores

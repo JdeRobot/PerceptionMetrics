@@ -17,8 +17,10 @@ from tqdm.auto import tqdm
 
 from perceptionmetrics.datasets import detection as detection_dataset
 from perceptionmetrics.models import detection as detection_model
+from perceptionmetrics.utils import conversion as uc
 from perceptionmetrics.utils import detection_metrics as um
 from perceptionmetrics.utils import image as ui
+from perceptionmetrics.utils import io as uio
 from perceptionmetrics.utils.torch import (
     get_device_info,
     get_resize_args,
@@ -463,8 +465,22 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
 
         # Build LUT if ontology translation is provided
         lut_ontology = self.get_lut_ontology(dataset.ontology, ontology_translation)
+        mapped_src_indices = None
         if lut_ontology is not None:
             lut_ontology = torch.tensor(lut_ontology, dtype=torch.int64).to(self.device)
+            translation_dict = (
+                uio.read_json(ontology_translation)
+                if ontology_translation is not None
+                else None
+            )
+            mapped_src_indices = torch.tensor(
+                uc.get_mapped_ontology_indices(
+                    dataset.ontology,
+                    translation_dict,
+                    classes_to_remove=self.model_cfg.get("classes_to_remove", None),
+                ),
+                dtype=torch.int64,
+            ).to(self.device)
 
         # Create DataLoader
         torch_dataset = ImageDetectionTorchDataset(
@@ -547,9 +563,11 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
                             0, orig_h
                         )
 
-                    # Apply ontology translation if needed
+                    # Apply ontology translation if needed, dropping unmapped GT classes
                     if lut_ontology is not None:
-                        gt["labels"] = lut_ontology[gt["labels"]]
+                        valid_mask = torch.isin(gt["labels"], mapped_src_indices)
+                        gt["boxes"] = gt["boxes"][valid_mask]
+                        gt["labels"] = lut_ontology[gt["labels"][valid_mask]]
 
                     # Update metrics
                     metrics_factory.update(

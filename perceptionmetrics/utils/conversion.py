@@ -102,3 +102,31 @@ def get_ontology_conversion_lut(
         for class_name, class_data in old_ontology.items():
             lut[class_data["idx"]] = new_ontology[class_name]["idx"]
     return lut
+
+
+def get_mapped_ontology_indices(
+    old_ontology: dict,
+    ontology_translation: Optional[dict] = None,
+    classes_to_remove: Optional[List[str]] = None,
+) -> List[int]:
+    """Return source ontology indices that are explicitly mapped (not unmapped or removed).
+
+    :param old_ontology: Origin ontology definition
+    :type old_ontology: dict
+    :param ontology_translation: Ontology translation dictionary, defaults to None
+    :type ontology_translation: Optional[dict], optional
+    :param classes_to_remove: Classes removed from the origin ontology, defaults to None
+    :type classes_to_remove: Optional[List[str]], optional
+    :return: List of mapped class indices in old_ontology
+    :rtype: List[int]
+    """
+    removed = set(classes_to_remove or [])
+    if ontology_translation is not None:
+        return [
+            old_ontology[name]["idx"]
+            for name in ontology_translation
+            if name in old_ontology and name not in removed
+        ]
+    return [
+        data["idx"] for name, data in old_ontology.items() if name not in removed
+    ]
