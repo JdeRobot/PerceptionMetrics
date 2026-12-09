@@ -163,3 +163,32 @@ def test_build_dataset_keeps_samples_with_dots_in_name() -> None:
         _FAKE_YAML_TRAIN_VAL_ONLY, {"val": ["/fake/dataset/labels/val/img1.txt"]}
     )
     assert list(dataset.index) == ["img1"]
+
+
+def test_yolo_keeps_unlabelled_background_images(tmp_path):
+    """Images without a label file should be kept with None annotation and empty boxes."""
+    from perceptionmetrics.datasets.yolo import YOLODataset, build_dataset
+
+    img_dir = tmp_path / "images" / "val"
+    lbl_dir = tmp_path / "labels" / "val"
+    img_dir.mkdir(parents=True)
+    lbl_dir.mkdir(parents=True)
+
+    (img_dir / "img_labeled.jpg").write_bytes(b"fake")
+    (img_dir / "img_background.jpg").write_bytes(b"fake")
+    (lbl_dir / "img_labeled.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(
+        f"path: {tmp_path.as_posix()}\nval: images/val\nnames:\n  0: person\n",
+        encoding="utf-8",
+    )
+
+    dataset, _, _ = build_dataset(str(yaml_path))
+    assert set(dataset.index) == {"img_labeled", "img_background"}
+    assert dataset.loc["img_background", "annotation"] is None
+
+    yolo_ds = YOLODataset(str(yaml_path), str(tmp_path))
+    boxes, labels = yolo_ds.read_annotation(None, image_size=(100, 100))
+    assert boxes == []
+    assert labels == []

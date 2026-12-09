@@ -66,16 +66,23 @@ def build_dataset(
             """Make path absolute if it is relative"""
             return os.path.join(dataset_dir, p) if not os.path.isabs(p) else p
 
-        def _add_to_dataset(image_fname: str, label_fname: str, split: str) -> None:
+        def _add_to_dataset(
+            image_fname: str, label_fname: Optional[str], split: str
+        ) -> None:
             """Add a sample to the dataset DataFrame"""
-            if os.path.isfile(image_fname) and os.path.isfile(label_fname):
+            if os.path.isfile(image_fname):
                 # splitext, not split("."): Roboflow exports name files like
                 # "IMG_0001_jpg.rf.<hash>.jpg", and cutting at the first dot gives
                 # every augmented copy the same key, so all but one get dropped
                 sample_name = os.path.splitext(os.path.basename(image_fname))[0]
+                rel_label = (
+                    os.path.relpath(label_fname, dataset_dir)
+                    if label_fname and os.path.isfile(label_fname)
+                    else None
+                )
                 dataset[sample_name] = (
                     os.path.relpath(image_fname, dataset_dir),
-                    os.path.relpath(label_fname, dataset_dir),
+                    rel_label,
                     split,
                 )
 
@@ -120,15 +127,11 @@ def build_dataset(
                         dataset_dir, "labels", os.path.basename(sp)
                     )
 
-                if not os.path.isdir(labels_dir):
-                    continue
-
-                for label_fname in glob(os.path.join(labels_dir, "*.txt")):
-                    label_basename = os.path.basename(label_fname)
-                    image_basename = label_basename.replace(".txt", f".{im_ext}")
-                    image_fname = os.path.join(sp, image_basename)
-
-                    _add_to_dataset(image_fname, label_fname, split)
+                if os.path.isdir(sp):
+                    for image_fname in glob(os.path.join(sp, f"*.{im_ext}")):
+                        image_stem = os.path.splitext(os.path.basename(image_fname))[0]
+                        label_fname = os.path.join(labels_dir, f"{image_stem}.txt")
+                        _add_to_dataset(image_fname, label_fname, split)
 
     cols = ["image", "annotation", "split"]
     dataset = pd.DataFrame.from_dict(dataset, orient="index", columns=cols)
@@ -165,16 +168,19 @@ class YOLODataset(ImageDetectionDataset):
         super().__init__(dataset=dataset, dataset_dir=dataset_dir, ontology=ontology)
 
     def read_annotation(
-        self, fname: str, image_size: Optional[Tuple[int, int]] = None
+        self, fname: Optional[str], image_size: Optional[Tuple[int, int]] = None
     ) -> Tuple[List[List[float]], List[int]]:
         """Return bounding boxes, and category indices for a given image ID.
 
         :param fname: Annotation path
-        :type fname: str
+        :type fname: Optional[str]
         :param image_size: Corresponding image size in (w, h) format for converting relative bbox size to absolute. If not provided, we will assume image path
         :type image_size: Optional[Tuple[int, int]]
         :return: Tuple of (boxes, category_indices)
         """
+        if not fname or not os.path.isfile(fname):
+            return [], []
+
         label = uio.read_txt(fname)
         image_fname = fname.replace(".txt", f".{self.im_ext}")
         image_fname = image_fname.replace("labels", "images")
