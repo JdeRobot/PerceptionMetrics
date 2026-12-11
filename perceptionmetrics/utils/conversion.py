@@ -102,3 +102,35 @@ def get_ontology_conversion_lut(
         for class_name, class_data in old_ontology.items():
             lut[class_data["idx"]] = new_ontology[class_name]["idx"]
     return lut
+
+
+def get_ontology_conversion_mask(
+    old_ontology: dict,
+    ontology_translation: Optional[dict] = None,
+    classes_to_remove: Optional[List[str]] = None,
+) -> np.ndarray:
+    """Build a boolean mask over old ontology indices that tells which classes are
+    mapped by the LUT from :func:`get_ontology_conversion_lut`. Classes that are not
+    in the translation, or are removed, keep the LUT default of 0 there, so use this
+    mask to leave them out instead of turning them into class 0
+
+    :param old_ontology: Origin ontology definition
+    :type old_ontology: dict
+    :param ontology_translation: Ontology translation dictionary, defaults to None
+    :type ontology_translation: Optional[dict], optional
+    :param classes_to_remove: Classes to be removed from the old ontology, defaults to None
+    :type classes_to_remove: Optional[List[str]], optional
+    :return: numpy array with True for every old ontology index that is mapped
+    :rtype: np.ndarray
+    """
+    classes_to_remove = [] if classes_to_remove is None else classes_to_remove
+    mapped_classes = (
+        old_ontology if ontology_translation is None else ontology_translation
+    )
+
+    max_idx = max(class_data["idx"] for class_data in old_ontology.values())
+    mask = np.zeros((max_idx + 1), dtype=bool)
+    for class_name in mapped_classes:
+        if class_name not in classes_to_remove:
+            mask[old_ontology[class_name]["idx"]] = True
+    return mask

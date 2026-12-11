@@ -126,9 +126,15 @@ class ImageDetectionDataset(DetectionDataset):
                 lut_ontology = uc.get_ontology_conversion_lut(
                     self.ontology, pred_ontology, ontology_translation
                 )
+                mapped_classes = uc.get_ontology_conversion_mask(
+                    self.ontology, ontology_translation
+                )
             else:
                 lut_ontology = uc.get_ontology_conversion_lut(
                     pred_ontology, self.ontology, ontology_translation
+                )
+                mapped_classes = uc.get_ontology_conversion_mask(
+                    pred_ontology, ontology_translation
                 )
 
         n_classes = len(eval_ontology)
@@ -187,12 +193,19 @@ class ImageDetectionDataset(DetectionDataset):
             pred_labels = np.array(pred_labels, dtype=np.int64)
             pred_scores = np.array(pred_scores, dtype=np.float32)
 
-            # Apply ontology translation
+            # Apply ontology translation. Classes left out of the translation have
+            # no counterpart in the other ontology, so their boxes are dropped
+            # instead of being counted as class 0
             if lut_ontology is not None:
                 if translation_direction == "dataset_to_model":
-                    gt_labels = lut_ontology[gt_labels]
+                    keep = mapped_classes[gt_labels]
+                    gt_boxes = gt_boxes[keep]
+                    gt_labels = lut_ontology[gt_labels[keep]]
                 else:
-                    pred_labels = lut_ontology[pred_labels]
+                    keep = mapped_classes[pred_labels]
+                    pred_boxes = pred_boxes[keep]
+                    pred_scores = pred_scores[keep]
+                    pred_labels = lut_ontology[pred_labels[keep]]
 
             metrics_factory.update(
                 gt_boxes, gt_labels, pred_boxes, pred_labels, pred_scores
