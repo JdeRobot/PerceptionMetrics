@@ -6,7 +6,7 @@ from torchvision.transforms import v2 as transforms
 
 
 def data_to_device(
-    data: Union[tuple, list], device: torch.device
+    data: Union[tuple, list], device: torch.device, strict: bool = True
 ) -> Union[tuple, list]:
     """Move provided data to given device (CPU or GPU)
 
@@ -14,17 +14,21 @@ def data_to_device(
     :type data: Union[tuple, list]
     :param device: Device to move data to
     :type device: torch.device
+    :param strict: If True, raise an error for values that are not tensors, lists, or tuples. If False, leave those values (e.g. sample names or counters) untouched, defaults to True
+    :type strict: bool, optional
     :return: Data moved to device
     :rtype: Union[tuple, list]
-    :raises TypeError: If data is not a tensor, list, or tuple
+    :raises TypeError: If strict is True and data is not a tensor, list, or tuple
     """
     if isinstance(data, (tuple, list)):
         return type(data)(
-            d.to(device) if torch.is_tensor(d) else data_to_device(d, device)
+            d.to(device) if torch.is_tensor(d) else data_to_device(d, device, strict)
             for d in data
         )
     elif torch.is_tensor(data):
         return data.to(device)
+    elif not strict:
+        return data
     else:
         raise TypeError(
             f"data_to_device expected torch.Tensor, list, or tuple, but got {type(data)}"

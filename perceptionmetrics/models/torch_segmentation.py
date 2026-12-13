@@ -918,7 +918,7 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
             inference_times.append(end_time - start_time)
 
         result = {
-            "input_shape": ["x".join(map(str, ut.get_data_shape(dummy_points)))],
+            "input_shape": ["x".join(map(str, dummy_points.shape))],
             "n_params": [sum(p.numel() for p in self.model.parameters())],
             "size_mb": [size_mb],
             "inference_time_s": [np.mean(inference_times)],

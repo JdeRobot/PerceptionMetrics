@@ -151,7 +151,8 @@ def inference(
         sample = collate_fn([sample])
 
     device = next(model.parameters()).device
-    sample = ut.data_to_device(sample, device)
+    # The sample also holds non-tensor values (e.g. file names and missing labels)
+    sample = ut.data_to_device(sample, device, strict=False)
 
     (
         coord,

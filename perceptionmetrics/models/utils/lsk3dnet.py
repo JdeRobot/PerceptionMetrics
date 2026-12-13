@@ -264,7 +264,8 @@ def inference(
 
     device = next(model.parameters()).device
     for k, v in sample.items():
-        sample[k] = ut.data_to_device(v, device)
+        # The sample also holds non-tensor values (e.g. paths, names and counters)
+        sample[k] = ut.data_to_device(v, device, strict=False)
 
     if measure_processing_time:
         torch.cuda.synchronize()
