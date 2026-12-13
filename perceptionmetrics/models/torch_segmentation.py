@@ -43,6 +43,23 @@ def raise_unknown_model_format_lidar(model_format: str) -> None:
     raise Exception(msg)
 
 
+def get_sample_name(name: Union[str, List[str], Tuple[str, ...]]) -> str:
+    """Get the name of a single LiDAR scan as returned by a model wrapper. Open3D-ML
+    wrappers return it as a string, while the others return a one-item list.
+
+    :param name: Scan name, either as a string or as a one-item list or tuple
+    :type name: Union[str, List[str], Tuple[str, ...]]
+    :return: Scan name
+    :rtype: str
+    :raises ValueError: If a list or tuple does not hold exactly one name
+    """
+    if isinstance(name, (list, tuple)):
+        if len(name) != 1:
+            raise ValueError(f"Expected the name of a single scan, but got {name}")
+        name = name[0]
+    return str(name)
+
+
 class CustomResize(torch.nn.Module):
     """Custom rescale transformation for PyTorch. If only one dimension is provided,
     the aspect ratio is preserved.
@@ -800,28 +817,18 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
 
                 metrics_factory.update(pred, label, valid_mask)
 
-                # Store predictions and results per sample if required
+                # Store predictions and results per sample if required. Each
+                # iteration holds a single scan: pred and label cover all its points
                 if predictions_outdir is not None:
-                    for i, (sample_name, sample_pred, sample_label) in enumerate(
-                        zip(name, pred, label)
-                    ):
-                        if results_per_sample:
-                            sample_valid_mask = (
-                                valid_mask[i] if valid_mask is not None else None
-                            )
-                            sample_mf = um.SegmentationMetricsFactory(n_classes)
-                            sample_mf.update(
-                                sample_pred, sample_label, sample_valid_mask
-                            )
-                            sample_df = um.get_metrics_dataframe(
-                                sample_mf, eval_ontology
-                            )
-                            sample_df.to_csv(
-                                os.path.join(predictions_outdir, f"{sample_name}.csv")
-                            )
-                        sample_pred.tofile(
-                            os.path.join(predictions_outdir, f"{sample_name}.bin")
+                    sample_name = get_sample_name(name)
+                    if results_per_sample:
+                        sample_mf = um.SegmentationMetricsFactory(n_classes)
+                        sample_mf.update(pred, label, valid_mask)
+                        sample_df = um.get_metrics_dataframe(sample_mf, eval_ontology)
+                        sample_df.to_csv(
+                            os.path.join(predictions_outdir, f"{sample_name}.csv")
                         )
+                    pred.tofile(os.path.join(predictions_outdir, f"{sample_name}.bin"))
 
                 processed_samples += 1
 
