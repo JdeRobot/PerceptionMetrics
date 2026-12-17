@@ -2,9 +2,11 @@ import logging
 from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
+from PIL import Image
 import pytest
-from perceptionmetrics.datasets.yolo import build_dataset  # noqa: E402
+from perceptionmetrics.datasets.yolo import YOLODataset, build_dataset  # noqa: E402
 
 _FAKE_YAML_TRAIN_VAL_ONLY = {
     "path": "/fake/dataset",
@@ -163,3 +165,46 @@ def test_build_dataset_keeps_samples_with_dots_in_name() -> None:
         _FAKE_YAML_TRAIN_VAL_ONLY, {"val": ["/fake/dataset/labels/val/img1.txt"]}
     )
     assert list(dataset.index) == ["img1"]
+
+
+def test_yolo_get_label_count(tmp_path, monkeypatch) -> None:
+    """Regression test for Issue #724 on YOLODataset.get_label_count().
+
+    Verifies that relative annotation paths stored in the DataFrame resolve
+    against ``dataset_dir`` even when CWD is elsewhere, and that category
+    indices unpacked from ``read_annotation()`` are counted properly.
+    """
+    dataset_dir = tmp_path / "yolo_dataset"
+    other_cwd = tmp_path / "other_cwd"
+    other_cwd.mkdir()
+
+    for split in ("train", "val"):
+        (dataset_dir / "images" / split).mkdir(parents=True)
+        (dataset_dir / "labels" / split).mkdir(parents=True)
+
+    Image.new("RGB", (64, 48)).save(dataset_dir / "images" / "train" / "img1.jpg")
+    (dataset_dir / "labels" / "train" / "img1.txt").write_text(
+        "0 0.5 0.5 0.2 0.2\n1 0.5 0.5 0.2 0.2\n"
+    )
+
+    Image.new("RGB", (64, 48)).save(dataset_dir / "images" / "val" / "img2.jpg")
+    (dataset_dir / "labels" / "val" / "img2.txt").write_text("1 0.5 0.5 0.3 0.3\n")
+
+    yaml_path = dataset_dir / "data.yaml"
+    yaml_path.write_text(
+        f"path: {dataset_dir}\n"
+        "train: images/train\n"
+        "val: images/val\n"
+        "names:\n"
+        "  0: cat\n"
+        "  1: dog\n"
+    )
+
+    monkeypatch.chdir(other_cwd)
+    ds = YOLODataset(str(yaml_path), dataset_dir=str(dataset_dir))
+
+    counts = ds.get_label_count()
+    assert np.array_equal(counts, np.array([1, 2], dtype=np.uint64))
+
+    train_counts = ds.get_label_count(splits=["train"])
+    assert np.array_equal(train_counts, np.array([1, 1], dtype=np.uint64))
