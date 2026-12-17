@@ -39,11 +39,10 @@ class DetectionDataset(PerceptionDataset):
         label_count = np.zeros(n_classes, dtype=np.uint64)
 
         for annotation_file in tqdm(df["annotation"], desc="Counting labels"):
-            annots = self.read_annotation(annotation_file)
-            for annot in annots:
-                class_idx = annot[
-                    "category_id"
-                ]  # Should override the key category_id if needed in specific dataset class
+            if self.dataset_dir is not None and not os.path.isabs(annotation_file):
+                annotation_file = os.path.join(self.dataset_dir, annotation_file)
+            _, category_indices = self.read_annotation(annotation_file)
+            for class_idx in category_indices:
                 label_count[class_idx] += 1
 
         return label_count
