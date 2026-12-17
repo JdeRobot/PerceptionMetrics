@@ -1,3 +1,4 @@
+import os
 from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
 
@@ -24,6 +25,17 @@ _FAKE_LABEL = (
 )
 
 
+def _posix(path: str) -> str:
+    """Drop any drive letter and use forward slashes.
+
+    :param path: Path to normalise
+    :type path: str
+    :return: Normalised path
+    :rtype: str
+    """
+    return os.path.splitdrive(path)[1].replace("\\", "/")
+
+
 def _make_patched_build_dataset(
     image_files_by_split: Dict[str, List[str]], label_exists: bool = True
 ) -> Tuple[dict, dict]:
@@ -39,12 +51,12 @@ def _make_patched_build_dataset(
 
     def _fake_glob(pattern: str) -> List[str]:
         for split, files in image_files_by_split.items():
-            if f"/{split}/" in pattern:
+            if f"/{split}/" in _posix(pattern):
                 return files
         return []
 
     def _fake_exists(path: str) -> bool:
-        return label_exists and path == _FAKE_LABEL
+        return label_exists and _posix(path) == _FAKE_LABEL
 
     with patch("perceptionmetrics.datasets.cityscapes.glob", side_effect=_fake_glob):
         with patch(
@@ -69,12 +81,9 @@ def test_build_dataset() -> None:
 
     assert isinstance(dataset, dict)
     assert "frankfurt_000000_000294" in dataset
-    assert dataset["frankfurt_000000_000294"] == (
-        _FAKE_IMAGE,
-        _FAKE_LABEL,
-        "frankfurt",
-        "val",
-    )
+    image, label, scene, split = dataset["frankfurt_000000_000294"]
+    assert (_posix(image), _posix(label)) == (_FAKE_IMAGE, _FAKE_LABEL)
+    assert (scene, split) == ("frankfurt", "val")
     assert "road" in ontology
     assert ontology["road"]["idx"] == ontology["road"]["cityscapes_id"]
 
@@ -124,7 +133,7 @@ def test_cityscapes_dataset() -> None:
     assert dataset.dataset.index.tolist() == ["frankfurt_000000_000294"]
     assert dataset.dataset.loc["frankfurt_000000_000294", "scene"] == "frankfurt"
     assert dataset.dataset.loc["frankfurt_000000_000294", "split"] == "val"
-    assert dataset.dataset_dir == _FAKE_ROOT
+    assert dataset.dataset_dir == os.path.abspath(_FAKE_ROOT)
 
     with patch(
         "perceptionmetrics.datasets.cityscapes.build_dataset",
