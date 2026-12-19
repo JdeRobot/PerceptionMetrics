@@ -2,6 +2,7 @@ import platform
 import subprocess
 import sys
 
+import pandas as pd
 import streamlit as st
 from streamlit_image_select import image_select
 
@@ -259,3 +260,58 @@ def render_image_grid(
 
     selected_index = page_image_paths.index(selected_image_path)
     return selected_image_path, page_item_names[selected_index]
+
+
+def render_cost_metrics(cost_df: pd.DataFrame, download_key: str) -> None:
+    """Render summary metrics, tabular view, and CSV download button.
+
+    :param cost_df: DataFrame containing computational cost metrics
+    :type cost_df: pd.DataFrame
+    :param download_key: Unique widget key for the download button
+    :type download_key: str
+    """
+    st.markdown("### Metrics")
+    m1, m2, m3, m4, m5 = st.columns(5)
+
+    input_shape = (
+        str(cost_df["input_shape"].iloc[0]) if "input_shape" in cost_df else "N/A"
+    )
+    m1.metric("Input Shape", input_shape)
+
+    if "n_params" in cost_df and pd.notna(cost_df["n_params"].iloc[0]):
+        params_val = cost_df["n_params"].iloc[0]
+        params_m = params_val / 1e6
+        m2.metric("Parameters (M)", f"{params_m:.2f}")
+    else:
+        m2.metric("Parameters (M)", "N/A")
+
+    if (
+        "size_mb" in cost_df
+        and cost_df["size_mb"].iloc[0] is not None
+        and pd.notna(cost_df["size_mb"].iloc[0])
+    ):
+        m3.metric("Model Size", f"{float(cost_df['size_mb'].iloc[0]):.2f} MB")
+    else:
+        m3.metric("Model Size", "N/A")
+
+    if "inference_time_s" in cost_df and pd.notna(cost_df["inference_time_s"].iloc[0]):
+        inf_time_s = float(cost_df["inference_time_s"].iloc[0])
+        latency_ms = inf_time_s * 1000.0
+        m4.metric("Latency (ms)", f"{latency_ms:.2f}")
+        fps = (1.0 / inf_time_s) if inf_time_s > 0 else 0.0
+        m5.metric("FPS", f"{fps:.1f}" if fps > 0 else "N/A")
+    else:
+        m4.metric("Latency (ms)", "N/A")
+        m5.metric("FPS", "N/A")
+
+    with st.expander("Detailed Results", expanded=True):
+        st.dataframe(cost_df, use_container_width=True)
+
+    csv_data = cost_df.to_csv(index=False)
+    st.download_button(
+        label="📥 Download results as CSV",
+        data=csv_data,
+        file_name="computational_cost.csv",
+        mime="text/csv",
+        key=download_key,
+    )
