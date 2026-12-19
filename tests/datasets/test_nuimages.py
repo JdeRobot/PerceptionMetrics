@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch
 
 import numpy as np
@@ -76,8 +77,9 @@ def test_nuimages_segmentation_dataset(tmp_path) -> None:
 
     assert isinstance(dataset, pd.DataFrame)
     assert dataset.iloc[0]["image"].endswith("samples/CAM_FRONT/sample.jpg")
-    assert dataset.iloc[0]["label"].endswith(
-        "generated/labels/v1.0-mini/sample_data_1.png"
+    label_path = os.path.normpath(dataset.iloc[0]["label"])
+    assert label_path.endswith(
+        os.path.normpath("generated/labels/v1.0-mini/sample_data_1.png")
     )
     assert dataset.iloc[0]["split"] == "train"
     assert ontology["background"]["idx"] == 0

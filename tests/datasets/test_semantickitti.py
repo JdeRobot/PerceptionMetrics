@@ -1,3 +1,4 @@
+import os
 from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
 
@@ -49,6 +50,17 @@ _FAKE_YAML = {
 }
 
 
+def _posix(path: str) -> str:
+    """Drop any drive letter and use forward slashes.
+
+    :param path: Path to normalise
+    :type path: str
+    :return: Normalised path
+    :rtype: str
+    """
+    return os.path.splitdrive(path)[1].replace("\\", "/")
+
+
 def _make_patched_build_dataset(
     points_files_by_sequence: Dict[str, List[str]], label_exists: bool = True
 ) -> Tuple[dict, dict]:
@@ -63,19 +75,28 @@ def _make_patched_build_dataset(
     """
 
     def _fake_glob(pattern: str, recursive: bool = False) -> List[str]:
+        pattern = _posix(pattern)
         if pattern.endswith("*/velodyne"):
-            return [f"{_FAKE_ROOT}/dataset/sequences/{seq}/velodyne" for seq in points_files_by_sequence]
+            return [
+                f"{_FAKE_ROOT}/dataset/sequences/{seq}/velodyne"
+                for seq in points_files_by_sequence
+            ]
         if pattern.endswith("*/labels"):
-            return [f"{_FAKE_ROOT}/dataset/sequences/{seq}/labels" for seq in points_files_by_sequence]
+            return [
+                f"{_FAKE_ROOT}/dataset/sequences/{seq}/labels"
+                for seq in points_files_by_sequence
+            ]
         for sequence, files in points_files_by_sequence.items():
             if f"/{sequence}/velodyne/" in pattern:
                 return files
         return []
 
     def _fake_isdir(path: str) -> bool:
+        path = _posix(path)
         return path == _FAKE_ROOT or path.endswith("/velodyne")
 
     def _fake_isfile(path: str) -> bool:
+        path = _posix(path)
         if path == _FAKE_CONFIG:
             return True
         if path.endswith(".label"):
@@ -115,8 +136,13 @@ def test_build_dataset() -> None:
         {"08": [_FAKE_POINTS], "11": [_FAKE_TEST_POINTS]}
     )
 
-    assert dataset["08-000000"] == (_FAKE_POINTS, _FAKE_LABEL, "08", "val")
-    assert dataset["11-000001"] == (_FAKE_TEST_POINTS, None, "11", "test")
+    points, label, sequence, split = dataset["08-000000"]
+    assert (_posix(points), _posix(label)) == (_FAKE_POINTS, _FAKE_LABEL)
+    assert (sequence, split) == ("08", "val")
+
+    points, label, sequence, split = dataset["11-000001"]
+    assert _posix(points) == _FAKE_TEST_POINTS
+    assert (label, sequence, split) == (None, "11", "test")
     assert ontology["car"]["idx"] == 10
     assert ontology["car"]["rgb"] == (255, 0, 0)
 
