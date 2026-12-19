@@ -27,6 +27,13 @@ try:
 except ImportError:
     print("Tensorflow not available")
 
+try:
+    from perceptionmetrics.models.onnx import OnnxImageSegmentationModel
+
+    REGISTRY["onnx_image_segmentation"] = OnnxImageSegmentationModel
+except ImportError:
+    print("ONNX Runtime not available")
+
 if not REGISTRY:
     print(
         "WARNING: No valid deep learning framework found. "
