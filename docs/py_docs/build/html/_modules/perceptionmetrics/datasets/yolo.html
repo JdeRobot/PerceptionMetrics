@@ -253,6 +253,28 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">perceptionmetrics.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">io</span> <span class="k">as</span> <span class="n">uio</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_swap_dir_name</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">new</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace the last folder in a path that is named exactly ``old`` with ``new``</span>
+
+<span class="sd">    If no folder has that exact name, every occurrence of ``old`` is replaced.</span>
+
+<span class="sd">    :param path: Path to modify</span>
+<span class="sd">    :type path: str</span>
+<span class="sd">    :param old: Folder name to replace (e.g. &quot;images&quot;)</span>
+<span class="sd">    :type old: str</span>
+<span class="sd">    :param new: New folder name (e.g. &quot;labels&quot;)</span>
+<span class="sd">    :type new: str</span>
+<span class="sd">    :return: Modified path</span>
+<span class="sd">    :rtype: str</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">))):</span>
+        <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">==</span> <span class="n">old</span><span class="p">:</span>
+            <span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span>
+            <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="n">new</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="build_dataset">
 <a class="viewcode-back" href="../../../api/perceptionmetrics.datasets.html#perceptionmetrics.datasets.yolo.build_dataset">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">build_dataset</span><span class="p">(</span>
@@ -358,7 +380,7 @@
 
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">if</span> <span class="s2">&quot;images&quot;</span> <span class="ow">in</span> <span class="n">sp</span><span class="p">:</span>
-                    <span class="n">labels_dir</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;images&quot;</span><span class="p">,</span> <span class="s2">&quot;labels&quot;</span><span class="p">)</span>
+                    <span class="n">labels_dir</span> <span class="o">=</span> <span class="n">_swap_dir_name</span><span class="p">(</span><span class="n">sp</span><span class="p">,</span> <span class="s2">&quot;images&quot;</span><span class="p">,</span> <span class="s2">&quot;labels&quot;</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">labels_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
                         <span class="n">dataset_dir</span><span class="p">,</span> <span class="s2">&quot;labels&quot;</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">sp</span><span class="p">)</span>
@@ -426,7 +448,10 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">label</span> <span class="o">=</span> <span class="n">uio</span><span class="o">.</span><span class="n">read_txt</span><span class="p">(</span><span class="n">fname</span><span class="p">)</span>
         <span class="n">image_fname</span> <span class="o">=</span> <span class="n">fname</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;.txt&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">im_ext</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="n">image_fname</span> <span class="o">=</span> <span class="n">image_fname</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;labels&quot;</span><span class="p">,</span> <span class="s2">&quot;images&quot;</span><span class="p">)</span>
+        <span class="n">image_dir</span><span class="p">,</span> <span class="n">image_basename</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">image_fname</span><span class="p">)</span>
+        <span class="n">image_fname</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="n">_swap_dir_name</span><span class="p">(</span><span class="n">image_dir</span><span class="p">,</span> <span class="s2">&quot;labels&quot;</span><span class="p">,</span> <span class="s2">&quot;images&quot;</span><span class="p">),</span> <span class="n">image_basename</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">image_size</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">image_size</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">image_fname</span><span class="p">)</span><span class="o">.</span><span class="n">size</span>
 
