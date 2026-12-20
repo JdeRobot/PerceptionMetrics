@@ -172,8 +172,19 @@ class DetectionMetricsFactory:
         ap_values = []
 
         for label, detections in self.results.items():
-            # Skip classes with no ground truth instances
+            # Classes with predictions but no ground truth are all false positives
             if self.gt_counts.get(int(label), 0) == 0:
+                fp_count = sum(1 for d in detections if d[0] is not None and d[1] == 0)
+                if fp_count > 0:
+                    metrics[label] = {
+                        "AP": 0.0,
+                        "Precision": 0.0,
+                        "Recall": 0.0,
+                        "TP": 0,
+                        "FP": fp_count,
+                        "FN": 0,
+                    }
+                    ap_values.append(0.0)
                 continue
 
             detections = sorted(
@@ -266,8 +277,10 @@ class DetectionMetricsFactory:
             # Compute AP for this threshold
             threshold_ap_values = []
             for label, detections in threshold_results.items():
-                # Skip classes with no ground truth instances
+                # Classes with predictions but no ground truth are all false positives
                 if self.gt_counts.get(int(label), 0) == 0:
+                    if any(d[0] is not None and d[1] == 0 for d in detections):
+                        threshold_ap_values.append(0.0)
                     continue
 
                 detections = sorted(
