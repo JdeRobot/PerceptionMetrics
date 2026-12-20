@@ -216,7 +216,7 @@ class DetectionMetricsFactory:
         :return: mAP@[0.5:0.95]
         :rtype: float
         """
-        iou_thresholds = np.arange(0.5, 1.0, 0.05)
+        iou_thresholds = np.linspace(0.5, 0.95, 10)
         aps = []
 
         for iou_thresh in iou_thresholds:
