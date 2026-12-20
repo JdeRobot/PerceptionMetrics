@@ -61,16 +61,10 @@ def render_image_detection_viewer():
 
     # Display selected image with annotations
     if selected_img_path:
-        selected_img_name = os.path.basename(selected_img_path)
         try:
             img = Image.open(selected_img_path).convert("RGB")
 
-            if dataset_type == "yolo":
-                ann_row = dataset.dataset[
-                    dataset.dataset["image"].str.endswith(selected_img_name)
-                ]
-            else:
-                ann_row = dataset.dataset[dataset.dataset["image"] == selected_img_name]
+            ann_row = get_selected_sample(dataset, image_paths, selected_img_path)
 
             if not ann_row.empty:
                 annotation_id = ann_row.iloc[0]["annotation"]
@@ -115,6 +109,25 @@ def render_image_detection_viewer():
             st.error(f"Error displaying image: {e}")
     else:
         st.info("Select an image to view with annotations.")
+
+
+def get_selected_sample(dataset, image_paths, selected_img_path):
+    """Get the dataset row of the image selected in the grid.
+
+    ``image_paths`` lists the images in the same order as the dataset rows, so
+    the position of the selected path is its row. Matching by file name instead
+    can return another image (e.g. ``12.jpg`` when ``2.jpg`` is selected).
+
+    :param dataset: Loaded image detection dataset
+    :type dataset: Union[CocoDataset, YOLODataset]
+    :param image_paths: Image paths shown in the grid, in dataset order
+    :type image_paths: List[str]
+    :param selected_img_path: Path of the image selected in the grid
+    :type selected_img_path: str
+    :return: Single-row DataFrame with the selected sample
+    :rtype: pd.DataFrame
+    """
+    return dataset.dataset.iloc[[image_paths.index(selected_img_path)]]
 
 
 def get_image_detection_dataset_key(dataset_type, dataset_path, split):

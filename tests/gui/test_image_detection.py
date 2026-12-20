@@ -1,5 +1,6 @@
 import io
 import json
+import os
 
 import pytest
 from PIL import Image
@@ -7,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from gui.tasks.image_detection.dataset_viewer import (
     get_image_detection_dataset_key,
+    get_selected_sample,
     load_image_detection_dataset,
 )
 
@@ -288,3 +290,33 @@ def test_image_detection_dataset_key_depends_on_type():
     assert get_image_detection_dataset_key(
         "COCO", "/data", "val"
     ) != get_image_detection_dataset_key("YOLO", "/data", "val")
+
+
+def test_get_selected_sample_returns_own_annotations(tmp_path):
+    """Verify that each image selected in the viewer gets its own annotations.
+
+    With images 1.jpg ... 12.jpg, 12.jpg also ends with "2.jpg" and can come
+    first in the dataset, so matching by file name drew 12.jpg's boxes on 2.jpg.
+    """
+    image_dir = tmp_path / "images" / "val"
+    label_dir = tmp_path / "labels" / "val"
+    image_dir.mkdir(parents=True)
+    label_dir.mkdir(parents=True)
+    for k in range(1, 13):  # image k has k boxes
+        Image.new("RGB", (32, 32)).save(image_dir / f"{k}.jpg")
+        (label_dir / f"{k}.txt").write_text("0 0.5 0.5 0.25 0.25\n" * k)
+
+    config = io.BytesIO(b"val: images/val\nnames:\n  0: car\n")
+    dataset = load_image_detection_dataset("YOLO", str(tmp_path), "val", config)
+    image_paths = [
+        os.path.join(dataset.dataset_dir or "", img) for img in dataset.dataset["image"]
+    ]
+
+    for image_path in image_paths:
+        row = get_selected_sample(dataset, image_paths, image_path)
+        annotation = os.path.join(dataset.dataset_dir, row.iloc[0]["annotation"])
+        boxes, _ = dataset.read_annotation(annotation)
+
+        name = os.path.splitext(os.path.basename(image_path))[0]
+        assert os.path.basename(annotation) == f"{name}.txt"
+        assert len(boxes) == int(name)
