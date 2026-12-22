@@ -98,6 +98,14 @@ def get_dataset(
         if dataset_dir is None:
             raise ValueError("--dataset_dir is required for 'nuimages' format")
 
+    elif dataset_format == "semantickitti":
+        if dataset_dir is None:
+            raise ValueError("--dataset_dir is required for 'semantickitti' format")
+        if ontology is None:
+            raise ValueError(
+                "--dataset_ontology is required for 'semantickitti' format"
+            )
+
     else:
         raise ValueError(f"Dataset format not supported: {dataset_format}")
 
@@ -163,6 +171,12 @@ def get_dataset(
         dataset_args = {
             "dataset_dir": dataset_dir,
             "split": split[0],
+        }
+    elif dataset_format == "semantickitti":
+        dataset_args = {
+            "dataset_dir": dataset_dir,
+            "config_fname": ontology,
+            "split": split,
         }
     else:
         raise ValueError(f"Dataset format not supported: {dataset_format}")
