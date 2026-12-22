@@ -66,6 +66,7 @@ def parse_split(ctx, param, value):
             "nuimages",
             "yolo",
             "wildscenes",
+            "semantickitti",
         ],
         case_sensitive=False,
     ),
@@ -81,7 +82,7 @@ def parse_split(ctx, param, value):
 @click.option(
     "--dataset_dir",
     type=click.Path(exists=True, file_okay=False, dir_okay=True),
-    help="Dataset directory (used for 'Rellis3D', 'Wildscenes', and 'COCO' formats)",
+    help="Dataset directory (used for 'Rellis3D', 'Wildscenes', 'COCO', and 'SemanticKITTI' formats)",
 )
 @click.option(
     "--split_dir",
@@ -126,7 +127,7 @@ def parse_split(ctx, param, value):
 @click.option(
     "--dataset_ontology",
     type=click.Path(exists=True, dir_okay=False),
-    help="JSON containing dataset ontology (used for 'Generic' and 'Rellis3D' formats)",
+    help="JSON containing dataset ontology (used for 'Generic' and 'Rellis3D' formats) or SemanticKITTI YAML config file (used for 'SemanticKITTI' format)",
 )
 @click.option(
     "--split",
