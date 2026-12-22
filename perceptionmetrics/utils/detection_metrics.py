@@ -343,7 +343,9 @@ class DetectionMetricsFactory:
         precision_sorted = precision[sorted_indices]
 
         # Compute AUC using trapezoidal rule
-        auc = np.trapz(precision_sorted, recall_sorted)
+        # np.trapz was renamed to np.trapezoid in NumPy 2.0 and later removed
+        trapezoid = getattr(np, "trapezoid", None) or np.trapz
+        auc = trapezoid(precision_sorted, recall_sorted)
 
         return float(auc)
 
