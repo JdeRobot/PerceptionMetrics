@@ -232,3 +232,14 @@ def test_coco_map_empty_vs_non_empty_class(metrics_factory):
 
     # (AP_Class1 + AP_Class2) / 2  => (1.0 + 0.0) / 2 = 0.5
     assert np.isclose(mAP, 0.5), f"Expected mAP of 0.5, but got {mAP}"
+
+
+@pytest.mark.parametrize("n_found", [7, 9])
+def test_compute_ap_recall_exactly_on_level(n_found):
+    """Recall of exactly 0.7 or 0.9 must count at that 11 point level."""
+    gt = np.array([[20 * i, 0, 20 * i + 10, 10] for i in range(10)], float)
+    scores = [0.9 - 0.01 * i for i in range(n_found)]
+    m = DetectionMetricsFactory(iou_threshold=0.5)
+    m.update(gt, [0] * 10, gt[:n_found].copy(), [0] * n_found, scores)
+    # Precision is 1 up to recall n_found / 10, so n_found + 1 of the 11 levels count
+    assert m.compute_metrics()[0]["AP"] == pytest.approx((n_found + 1) / 11)

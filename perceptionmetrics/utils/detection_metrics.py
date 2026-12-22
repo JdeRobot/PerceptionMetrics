@@ -467,8 +467,8 @@ def compute_ap(tps, fps, fn):
     :return: Tuple of (AP, precision array, recall array)
     :rtype: Tuple[float, np.ndarray, np.ndarray]
     """
-    tps = np.array(tps, dtype=np.float32)
-    fps = np.array(fps, dtype=np.float32)
+    tps = np.array(tps, dtype=np.float64)
+    fps = np.array(fps, dtype=np.float64)
 
     # Handle edge cases
     if len(tps) == 0:
@@ -495,7 +495,7 @@ def compute_ap(tps, fps, fn):
 
     # VOC-style 11-point interpolation
     ap = 0
-    for r in np.linspace(0, 1, 11):
+    for r in np.arange(11) / 10:
         p = [p for p, rc in zip(precisions, recalls) if rc >= r]
         ap += max(p) if p else 0
     ap /= 11.0
