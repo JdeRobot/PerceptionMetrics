@@ -179,3 +179,39 @@ def test_standard_yolo_postprocess_respects_max_detections(monkeypatch):
     assert len(result["boxes"].tolist()) == 1
     assert np.allclose(result["scores"].tolist(), [0.90])
     assert result["boxes"].tolist() == [[45.0, 45.0, 55.0, 55.0]]
+
+
+def test_standard_yolo_postprocess_runs_nms_before_max_detections(monkeypatch):
+    """NMS must see all threshold-passing boxes before max_detections caps the result."""
+    yolo_utils = _load_yolo_module()
+    monkeypatch.setattr(yolo_utils, "torch", _make_torch_namespace())
+
+    seen_counts = []
+
+    def _nms_drop_third(boxes, scores, thr):
+        seen_counts.append(len(boxes.tolist()))
+        return _FakeTensor([1, 0])
+
+    monkeypatch.setattr(yolo_utils, "nms", _nms_drop_third)
+
+    # 3 anchors, 1 class (shape 5 x 3): [cx, cy, w, h, cls0]
+    output = _FakeTensor(
+        [
+            [10, 50, 90],
+            [10, 50, 90],
+            [10, 10, 10],
+            [10, 10, 10],
+            [0.60, 0.90, 0.75],
+        ]
+    )
+
+    result = yolo_utils.postprocess_detection(
+        output, confidence_threshold=0.25, max_detections=2
+    )
+
+    assert seen_counts == [3]
+    assert np.allclose(result["scores"].tolist(), [0.90, 0.60])
+    assert result["boxes"].tolist() == [
+        [45.0, 45.0, 55.0, 55.0],
+        [5.0, 5.0, 15.0, 15.0],
+    ]
