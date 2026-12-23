@@ -95,6 +95,29 @@ def test_compute_iou_matrix_basic():
     assert matrix[1, 2] == 0.0, "Pred 1 vs GT 2 should have zero overlap"
 
 
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16])
+def test_disjoint_unsigned_boxes(dtype, metrics_factory):
+    """A gap in both axes must not turn a missed object into a match."""
+    gt = np.array([[0, 0, 10, 10]], dtype=dtype)
+    pred = np.array([[20, 20, 30, 30]], dtype=dtype)
+
+    assert compute_iou_matrix(pred, gt)[0, 0] == 0.0
+    assert compute_iou(pred[0], gt[0]) == 0.0
+
+    metrics_factory.update(gt, [0], pred, [0], [0.9])
+    result = metrics_factory.compute_metrics()[0]
+    assert (result["TP"], result["FP"], result["FN"]) == (0, 1, 1)
+
+
+def test_unsigned_box_area_exceeds_dtype_range():
+    """The 90,000-pixel ground truth area exceeds the uint16 range."""
+    gt = np.array([[0, 0, 300, 300]], dtype=np.uint16)
+    pred = np.array([[0, 0, 150, 150]], dtype=np.uint16)
+
+    assert compute_iou_matrix(pred, gt)[0, 0] == 0.25
+    assert compute_iou(pred[0], gt[0]) == 0.25
+
+
 def test_compute_coco_map_sensitivity(metrics_factory):
     """
     With IoU ≈ 0.68, the prediction is a TP for the first 4 thresholds
