@@ -390,6 +390,18 @@ class DetectionMetricsFactory:
         return df.T  # metrics as rows, classes as columns (with mean)
 
 
+def _promote_integer_boxes(boxes):
+    """Avoid integer wraparound in coordinate differences and area products.
+
+    :param boxes: One box or an array of boxes in xyxy format.
+    :return: Coordinates promoted to float64 for integer inputs.
+    """
+    boxes = np.asarray(boxes)
+    if np.issubdtype(boxes.dtype, np.integer):
+        return boxes.astype(np.float64)
+    return boxes
+
+
 def compute_iou_matrix(pred_boxes: np.ndarray, gt_boxes: np.ndarray) -> np.ndarray:
     """Compute IoU matrix between pred and gt boxes using vectorized operations.
 
@@ -407,8 +419,8 @@ def compute_iou_matrix(pred_boxes: np.ndarray, gt_boxes: np.ndarray) -> np.ndarr
         gt_boxes.ndim == 2 and gt_boxes.shape[1] == 4
     ), f"Expected gt_boxes of shape (M, 4), got {gt_boxes.shape}"
 
-    pred_boxes = pred_boxes[:, np.newaxis, :]  # [N, 1, 4]
-    gt_boxes = gt_boxes[np.newaxis, :, :]  # [1, M, 4]
+    pred_boxes = _promote_integer_boxes(pred_boxes)[:, np.newaxis, :]  # [N, 1, 4]
+    gt_boxes = _promote_integer_boxes(gt_boxes)[np.newaxis, :, :]  # [1, M, 4]
 
     inter_x1 = np.maximum(pred_boxes[..., 0], gt_boxes[..., 0])  # [N, M]
     inter_y1 = np.maximum(pred_boxes[..., 1], gt_boxes[..., 1])  # [N, M]
@@ -442,6 +454,8 @@ def compute_iou(boxA, boxB):
     :return: IoU value between 0 and 1
     :rtype: float
     """
+    boxA = _promote_integer_boxes(boxA)
+    boxB = _promote_integer_boxes(boxB)
     xA = max(boxA[0], boxB[0])
     yA = max(boxA[1], boxB[1])
     xB = min(boxA[2], boxB[2])
