@@ -1,3 +1,4 @@
+from copy import copy
 import importlib
 import os
 import time
@@ -105,11 +106,14 @@ class ImageSegmentationTorchDataset(Dataset):
         target_transform: transforms.Compose,
         splits: List[str] = ["test"],
     ):
+        # Work on a shallow copy so the caller's dataset keeps all its splits
+        dataset = copy(dataset)
+
         # Raise early if any requested split is absent — prevents silent NaN metrics
         dataset._validate_splits(splits)
 
         # Filter split and make filenames global
-        dataset.dataset = dataset.dataset[dataset.dataset["split"].isin(splits)]
+        dataset.dataset = dataset.dataset[dataset.dataset["split"].isin(splits)].copy()
         self.dataset = dataset
         self.dataset.make_fname_global()
 
@@ -159,11 +163,14 @@ class LiDARSegmentationTorchDataset(Dataset):
         get_sample: callable,
         splits: str = ["test"],
     ):
+        # Work on a shallow copy so the caller's dataset keeps all its splits
+        dataset = copy(dataset)
+
         # Raise early if any requested split is absent — prevents silent NaN metrics
         dataset._validate_splits(splits)
 
         # Filter split and make filenames global
-        dataset.dataset = dataset.dataset[dataset.dataset["split"].isin(splits)]
+        dataset.dataset = dataset.dataset[dataset.dataset["split"].isin(splits)].copy()
         self.dataset = dataset
         self.dataset.make_fname_global()
         self.model_cfg = model_cfg
