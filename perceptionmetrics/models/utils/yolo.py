@@ -59,10 +59,10 @@ def postprocess_detection(
         scores = scores[keep_idx]
         labels = labels[keep_idx]
 
-        if max_detections > 0 and max_detections < scores.shape[0]:
-            limited_idx = scores.argsort(descending=True)[:max_detections]
-            boxes_xyxy = boxes_xyxy[limited_idx]
-            scores = scores[limited_idx]
-            labels = labels[limited_idx]
+    if max_detections > 0 and max_detections < scores.shape[0]:
+        limited_idx = scores.argsort(descending=True)[:max_detections]
+        boxes_xyxy = boxes_xyxy[limited_idx]
+        scores = scores[limited_idx]
+        labels = labels[limited_idx]
 
     return {"boxes": boxes_xyxy, "labels": labels, "scores": scores}
