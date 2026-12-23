@@ -1,3 +1,4 @@
+from copy import copy
 import os
 import time
 from typing import List, Optional, Tuple, Union
@@ -131,11 +132,14 @@ class ImageSegmentationTensorflowDataset:
             self.normalization = {"mean": mean, "std": std}
         self.keep_aspect = keep_aspect
 
+        # Work on a shallow copy so the caller's dataset keeps all its splits
+        dataset = copy(dataset)
+
         # Raise early if any requested split is absent — prevents silent NaN metrics
         dataset._validate_splits(splits)
 
         # Filter split and make filenames global
-        dataset.dataset = dataset.dataset[dataset.dataset["split"].isin(splits)]
+        dataset.dataset = dataset.dataset[dataset.dataset["split"].isin(splits)].copy()
         dataset.make_fname_global()
 
         self.lut_ontology = None
