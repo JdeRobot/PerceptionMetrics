@@ -487,7 +487,8 @@ class LiDARSegmentationDataset(SegmentationDataset):
 
                 # Remove points in coordinate origin if needed
                 if remove_origin:
-                    mask = np.all(points[:, :3] != 0, axis=1)
+                    # Keep points with at least one non-zero coordinate
+                    mask = np.any(points[:, :3] != 0, axis=1)
                     points = points[mask]
                     label = label[mask]
 
@@ -577,4 +578,3 @@ class LiDARSegmentationDataset(SegmentationDataset):
         raise NotImplementedError(
             "eval_preds is not yet implemented for LiDARSegmentationDataset"
         )
-
