@@ -17,8 +17,10 @@ from tqdm.auto import tqdm
 
 from perceptionmetrics.datasets import detection as detection_dataset
 from perceptionmetrics.models import detection as detection_model
+from perceptionmetrics.utils import conversion as uc
 from perceptionmetrics.utils import detection_metrics as um
 from perceptionmetrics.utils import image as ui
+from perceptionmetrics.utils import io as uio
 from perceptionmetrics.utils.torch import (
     get_device_info,
     get_resize_args,
@@ -465,6 +467,15 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
         lut_ontology = self.get_lut_ontology(dataset.ontology, ontology_translation)
         if lut_ontology is not None:
             lut_ontology = torch.tensor(lut_ontology, dtype=torch.int64).to(self.device)
+            translation = None
+            if ontology_translation is not None:
+                translation = uio.read_json(ontology_translation)
+            mapped_classes = uc.get_ontology_conversion_mask(
+                dataset.ontology,
+                translation,
+                self.model_cfg.get("classes_to_remove", None),
+            )
+            mapped_classes = torch.tensor(mapped_classes).to(self.device)
 
         # Create DataLoader
         torch_dataset = ImageDetectionTorchDataset(
@@ -547,9 +558,12 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
                             0, orig_h
                         )
 
-                    # Apply ontology translation if needed
+                    # Apply ontology translation if needed. GT boxes of dataset classes
+                    # the model doesn't have are dropped instead of becoming class 0
                     if lut_ontology is not None:
-                        gt["labels"] = lut_ontology[gt["labels"]]
+                        keep = mapped_classes[gt["labels"]]
+                        gt["boxes"] = gt["boxes"][keep]
+                        gt["labels"] = lut_ontology[gt["labels"][keep]]
 
                     # Update metrics
                     metrics_factory.update(

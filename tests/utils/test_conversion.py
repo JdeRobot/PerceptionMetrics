@@ -136,3 +136,24 @@ def test_get_ontology_conversion_lut():
     }
     with pytest.raises(AssertionError):
         uc.get_ontology_conversion_lut(old_ontology, incompatible_new_ontology)
+
+
+# To verify which old ontology classes the conversion LUT actually maps
+def test_get_ontology_conversion_mask():
+    old_ontology = {"person": {"idx": 0}, "car": {"idx": 1}, "dog": {"idx": 2}}
+
+    # Classes missing from the translation are not mapped
+    mask = uc.get_ontology_conversion_mask(
+        old_ontology, {"person": "person", "car": "car"}
+    )
+    assert np.array_equal(mask, [True, True, False])
+
+    # Removed classes are not mapped, and the translation is left untouched
+    translation = {"person": "person", "car": "car", "dog": "dog"}
+    mask = uc.get_ontology_conversion_mask(old_ontology, translation, ["car"])
+    assert np.array_equal(mask, [True, False, True])
+    assert "car" in translation
+
+    # Without translation every class is mapped unless removed
+    mask = uc.get_ontology_conversion_mask(old_ontology, None, ["dog"])
+    assert np.array_equal(mask, [True, True, False])
