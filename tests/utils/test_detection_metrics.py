@@ -232,3 +232,50 @@ def test_coco_map_empty_vs_non_empty_class(metrics_factory):
 
     # (AP_Class1 + AP_Class2) / 2  => (1.0 + 0.0) / 2 = 0.5
     assert np.isclose(mAP, 0.5), f"Expected mAP of 0.5, but got {mAP}"
+
+
+def test_unrepresented_gt_class_predictions_penalize_metrics(metrics_factory):
+    """Predictions for classes absent from ground truth must count as FPs and penalize mAP."""
+    gt_boxes = np.array([[0, 0, 10, 10]])
+    gt_labels = [1]
+
+    pred_boxes = np.array(
+        [
+            [0, 0, 10, 10],  # Perfect match for class 1
+            [20, 20, 30, 30],  # False positive for class 2 (no GT)
+            [40, 40, 50, 50],  # False positive for class 2 (no GT)
+        ]
+    )
+    pred_labels = [1, 2, 2]
+    pred_scores = [0.95, 0.85, 0.60]
+
+    metrics_factory.update(gt_boxes, gt_labels, pred_boxes, pred_labels, pred_scores)
+    metrics = metrics_factory.compute_metrics()
+
+    assert metrics[1]["AP"] == 1.0
+    assert metrics[2]["TP"] == 0
+    assert metrics[2]["FP"] == 2
+    assert metrics[2]["FN"] == 0
+    assert metrics[2]["Precision"] == 0.0
+    assert metrics[2]["Recall"] == 0.0
+    assert metrics[2]["AP"] == 0.0
+    # mAP is averaged across class 1 (1.0) and class 2 (0.0)
+    assert np.isclose(metrics[-1]["AP"], 0.5)
+    assert np.isclose(metrics_factory.compute_coco_map(), 0.5)
+
+
+def test_predictions_only_no_gt_penalizes_metrics(metrics_factory):
+    """An evaluation with only false positives (no GT anywhere) reports AP=0.0 and mAP=0.0."""
+    metrics_factory.update(
+        np.empty((0, 4)),
+        [],
+        np.array([[0, 0, 10, 10]]),
+        [3],
+        [0.9],
+    )
+
+    metrics = metrics_factory.compute_metrics()
+    assert metrics[3]["FP"] == 1
+    assert metrics[3]["AP"] == 0.0
+    assert metrics[-1]["AP"] == 0.0
+    assert metrics_factory.compute_coco_map() == 0.0
