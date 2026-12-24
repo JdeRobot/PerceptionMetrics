@@ -112,3 +112,14 @@ def test_draw_detections_missing_names():
         args, kwargs = mock_label_annotator.annotate.call_args
         labels = kwargs.get("labels")
         assert labels == ["5"]
+
+
+def test_draw_detections_empty_boxes():
+    img = Image.new("RGB", (100, 100))
+    boxes = np.array([])
+    class_ids = np.array([])
+    class_names = ["cat"]
+
+    result = draw_detections(img, boxes, class_ids, class_names)
+
+    assert np.array_equal(result, np.array(img))
