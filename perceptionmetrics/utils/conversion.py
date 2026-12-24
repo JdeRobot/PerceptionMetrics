@@ -12,13 +12,16 @@ def hex_to_rgb(hex: str) -> Tuple[int, ...]:
     :return: sRGB color value
     :rtype: Tuple[int, ...]
     """
-    hex = hex.strip("#")
+    hex = hex.removeprefix("#")
     if len(hex) != 6:
         raise ValueError("Invalid hex code: Must be exactly 6 characters long")
 
-    if not tuple(int(hex[i : i + 2], 16) for i in (0, 2, 4)):
-        raise ValueError("Invalid hex code: Contains non-hexadecimal characters")
-    return tuple(int(hex[i : i + 2], 16) for i in (0, 2, 4))
+    try:
+        return tuple(int(hex[i : i + 2], 16) for i in (0, 2, 4))
+    except ValueError as exc:
+        raise ValueError(
+            "Invalid hex code: Contains non-hexadecimal characters"
+        ) from exc
 
 
 def ontology_to_rgb_lut(ontology: dict) -> np.ndarray:
@@ -81,6 +84,7 @@ def get_ontology_conversion_lut(
     max_idx = max(class_data["idx"] for class_data in old_ontology.values())
     lut = np.zeros((max_idx + 1), dtype=lut_dtype)
     if ontology_translation is not None:
+        ontology_translation = ontology_translation.copy()
         # Deleting requested classes from ontology translation
         for class_name in classes_to_remove:
             if class_name in ontology_translation:
