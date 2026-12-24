@@ -32,6 +32,7 @@ def draw_detections(
     image = np.array(image)
 
     # Create supervision detections
+    boxes = boxes.reshape(-1, 4)
     detections = sv.Detections(xyxy=boxes, class_id=class_ids, confidence=scores)
 
     # Construct labels
