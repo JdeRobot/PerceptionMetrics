@@ -79,9 +79,7 @@ class Sampler:
         elif sampler_name == "spatially_regular":
             self.sample = self.spatially_regular
         else:
-            raise NotImplementedError(
-                f"Sampler {self.model_cfg['sampler']} not implemented"
-            )
+            raise NotImplementedError(f"Sampler {sampler_name} not implemented")
 
     def _get_indices(
         self, point_cloud_size: int, num_points: int, center_point: np.ndarray
@@ -176,7 +174,11 @@ class Sampler:
         # Use inverse distance to center point as an increment in probability to be
         # sampled in the future
         dists = np.sum(np.square((points - center_point).astype(np.float32)), axis=1)
-        delta = np.square(1 - dists / np.max(dists))
+        max_dist = np.max(dists)
+        if max_dist > 0:
+            delta = np.square(1 - dists / max_dist)
+        else:
+            delta = np.ones_like(dists)
         self.p[indices] += delta
         new_min = float(np.min(self.p))
         self.min_p = new_min
