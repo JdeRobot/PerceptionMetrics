@@ -66,9 +66,9 @@ class TestSampler:
 
     def test_invalid_sampler(self, sample_points, sample_kdtree):
         """Test initialization with invalid sampler name."""
-        # Handling the fact that the original code tries to access self.model_cfg['sampler']
-        # We expect an AttributeError rather than NotImplementedError
-        with pytest.raises(AttributeError):
+        with pytest.raises(
+            NotImplementedError, match="Sampler invalid_sampler not implemented"
+        ):
             Sampler(
                 point_cloud_size=len(sample_points),
                 search_tree=sample_kdtree,
@@ -186,6 +186,24 @@ class TestSampler:
             ValueError, match="Either num_points or radius must be provided"
         ):
             sampler.spatially_regular(sample_points)
+
+    def test_spatially_regular_coincident_points(self):
+        """Test spatially_regular avoids NaN when all sampled points coincide."""
+        points = np.zeros((5, 3))
+        tree = KDTree(points)
+        sampler = Sampler(
+            point_cloud_size=len(points),
+            search_tree=tree,
+            sampler_name="spatially_regular",
+            num_classes=3,
+            seed=42,
+        )
+
+        _, indices, _ = sampler.spatially_regular(points, num_points=3)
+
+        assert len(indices) == 3
+        assert np.all(np.isfinite(sampler.p))
+        assert np.isfinite(sampler.min_p)
 
 
 class TestUtilityFunctions:
