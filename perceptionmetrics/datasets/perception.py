@@ -40,38 +40,37 @@ class PerceptionDataset(ABC):
         if not self.has_label_count:
             assert self.ontology == new_dataset.ontology, "Ontologies don't match"
         else:
-            # Check if classes match
+            # Check that both ontologies include label counts and match on all classes
+            assert new_dataset.has_label_count, "Ontologies don't match"
             assert (
                 self.ontology.keys() == new_dataset.ontology.keys()
             ), "Ontologies don't match"
             for class_name in self.ontology:
-                # Check if indices, and RGB values match
-                assert (
-                    self.ontology[class_name]["idx"]
-                    == new_dataset.ontology[class_name]["idx"]
+                src_class = self.ontology[class_name]
+                new_class = new_dataset.ontology[class_name]
+                assert src_class["idx"] == new_class["idx"], "Ontologies don't match"
+                assert ("rgb" in src_class) == (
+                    "rgb" in new_class
                 ), "Ontologies don't match"
-                if (
-                    "rgb" in self.ontology[class_name]
-                    and "rgb" in new_dataset.ontology[class_name]
-                ):
+                if "rgb" in src_class:
                     assert (
-                        self.ontology[class_name]["rgb"]
-                        == new_dataset.ontology[class_name]["rgb"]
+                        src_class["rgb"] == new_class["rgb"]
                     ), "Ontologies don't match"
-
-                # Accumulate label count
-                self.ontology[class_name]["label_count"] += new_dataset.ontology[
-                    class_name
-                ]["label_count"]
 
         # Global filenames to avoid dealing with each dataset relative location
         self.make_fname_global()
         new_dataset.make_fname_global()
 
-        # Simply concatenate pandas dataframes
+        # Concatenate dataframes before mutating ontology counts so failures stay clean
         self.dataset = pd.concat(
             [self.dataset, new_dataset.dataset], verify_integrity=True
         )
+
+        if self.has_label_count:
+            for class_name in self.ontology:
+                self.ontology[class_name]["label_count"] += new_dataset.ontology[
+                    class_name
+                ]["label_count"]
 
     def _validate_splits(self, splits: List[str]) -> None:
         """Raise ValueError if any requested split is absent from the loaded dataset.
