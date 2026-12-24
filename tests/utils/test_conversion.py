@@ -10,12 +10,19 @@ def test_hex_to_rgb():
     assert uc.hex_to_rgb("#FF5733") == (255, 87, 51)
     assert uc.hex_to_rgb("FF5733") == (255, 87, 51)
     assert uc.hex_to_rgb("#ff5733") == (255, 87, 51)
+    assert uc.hex_to_rgb("#000000") == (0, 0, 0)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Contains non-hexadecimal characters"):
         uc.hex_to_rgb("#GGGGGG")  # Invalid HEX characters
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Must be exactly 6 characters long"):
         uc.hex_to_rgb("#12345")  # Invalid HEX length
+
+    with pytest.raises(ValueError, match="Must be exactly 6 characters long"):
+        uc.hex_to_rgb("##123456")  # Multiple leading '#'
+
+    with pytest.raises(ValueError, match="Must be exactly 6 characters long"):
+        uc.hex_to_rgb("123456#")  # Trailing '#'
 
 
 # To verify ontology to rgb lut
@@ -112,6 +119,7 @@ def test_get_ontology_conversion_lut():
     )
     expected_lut = [0, 10, 0]
     assert np.array_equal(lut, expected_lut)
+    assert translation == {"car": "vehicle", "tree": "plant"}
 
     # Test without translation with ignored class
     old_ontology = {"car": {"idx": 1}, "tree": {"idx": 2}, "road": {"idx": 3}}
