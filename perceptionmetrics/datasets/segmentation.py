@@ -494,8 +494,9 @@ class LiDARSegmentationDataset(SegmentationDataset):
                 points.tofile(os.path.join(outdir, rel_points_fname))
                 label.tofile(os.path.join(outdir, rel_label_fname))
 
-                indices, counts = np.unique(label, return_counts=True)
-                label_count[indices] += counts.astype(np.uint64)
+                if label_count_missing:
+                    indices, counts = np.unique(label, return_counts=True)
+                    label_count[indices] += counts.astype(np.uint64)
             else:
                 new_points_fname = os.path.join(outdir, rel_points_fname)
                 new_label_fname = os.path.join(outdir, rel_label_fname)
