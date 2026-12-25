@@ -277,7 +277,7 @@ class DetectionMetricsFactory:
                 fps = [d[1] == 0 for d in detections]
                 fn_count = sum(1 for d in threshold_results[label] if d[1] == -1)
 
-                ap, _, _ = compute_ap(tps, fps, fn_count)
+                ap, _, _ = compute_ap(tps, fps, fn_count, num_recall_points=101)
                 threshold_ap_values.append(ap)
 
             # Mean AP for this threshold
@@ -455,8 +455,8 @@ def compute_iou(boxA, boxB):
     return iou
 
 
-def compute_ap(tps, fps, fn):
-    """Compute Average Precision (AP) using VOC-style 11-point interpolation.
+def compute_ap(tps, fps, fn, num_recall_points: int = 11):
+    """Compute Average Precision (AP) using N-point recall interpolation (default 11 for VOC, 101 for COCO).
 
     :param tps: List of true positive flags
     :type tps: List[bool] or np.ndarray
@@ -493,11 +493,11 @@ def compute_ap(tps, fps, fn):
     denominator = tp_cumsum + fp_cumsum
     precisions = np.where(denominator > 0, tp_cumsum / denominator, 0.0)
 
-    # VOC-style 11-point interpolation
+    # N-point recall interpolation (11-point VOC or 101-point COCO)
     ap = 0
-    for r in np.linspace(0, 1, 11):
+    for r in np.linspace(0, 1, num_recall_points):
         p = [p for p, rc in zip(precisions, recalls) if rc >= r]
         ap += max(p) if p else 0
-    ap /= 11.0
+    ap /= float(num_recall_points)
 
     return ap, precisions, recalls

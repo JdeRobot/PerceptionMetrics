@@ -171,7 +171,7 @@ def test_compute_coco_map_complex_multi_class(metrics_factory):
 
     mAP_coco = metrics_factory.compute_coco_map()
 
-    assert 0.38 <= mAP_coco <= 0.42, f"Expected mAP ~0.39, got {mAP_coco}"
+    assert 0.36 <= mAP_coco <= 0.39, f"Expected 101-point COCO mAP ~0.3767, got {mAP_coco}"
     assert mAP_coco < 0.6, "mAP should be penalized for boxes with IoU < 0.95"
 
     metrics_factory.update(
@@ -232,3 +232,16 @@ def test_coco_map_empty_vs_non_empty_class(metrics_factory):
 
     # (AP_Class1 + AP_Class2) / 2  => (1.0 + 0.0) / 2 = 0.5
     assert np.isclose(mAP, 0.5), f"Expected mAP of 0.5, but got {mAP}"
+
+
+def test_coco_map_uses_101_point_interpolation():
+    import numpy as np
+    from perceptionmetrics.utils.detection_metrics import DetectionMetricsFactory
+
+    gt = np.array([[0, 0, 10, 10], [100, 0, 110, 10], [200, 0, 210, 10]], float)
+    pred = np.array([[0, 0, 10, 10], [300, 300, 310, 310], [100, 0, 110, 10]], float)
+    m = DetectionMetricsFactory()
+    m.update(gt, [1, 1, 1], pred, [1, 1, 1], [0.9, 0.8, 0.7])
+    coco_map = m.compute_coco_map()
+    expected_101 = (34 * 1.0 + 33 * (2.0 / 3.0)) / 101.0
+    assert np.isclose(coco_map, expected_101, atol=1e-4), f"Expected ~{expected_101:.6f}, got {coco_map:.6f}"
