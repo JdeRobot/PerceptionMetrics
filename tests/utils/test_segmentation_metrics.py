@@ -69,7 +69,8 @@ def test_accuracy(metrics_factory):
     TN = metrics_factory.get_tn(per_class=False)
 
     total = TP + FP + FN + TN
-    expected_accuracy = (TP + TN) / total if total > 0 else math.nan
+    total_pixels = metrics_factory.confusion_matrix.sum()
+    expected_accuracy = TP / total_pixels if total_pixels > 0 else math.nan
 
     computed_accuracy = metrics_factory.get_accuracy(per_class=False)
     assert np.isclose(computed_accuracy, expected_accuracy, equal_nan=True)
@@ -272,3 +273,14 @@ def test_compute_iou_matrix():
             compute_iou_matrix_reference(pred, gt),
             atol=1e-10,
         )
+
+
+def test_micro_accuracy_differs_from_macro_accuracy():
+    """Regression test for #674: micro accuracy is global pixel accuracy (correct / total)."""
+    m = SegmentationMetricsFactory(n_classes=3)
+    m.update(np.array([0, 0, 1, 1, 0, 0]), np.array([0, 0, 1, 1, 2, 2]))
+    micro = m.get_averaged_metric("accuracy", "micro")
+    macro = m.get_averaged_metric("accuracy", "macro")
+    assert np.isclose(micro, 4.0 / 6.0)
+    assert np.isclose(macro, 7.0 / 9.0)
+    assert not np.isclose(micro, macro)
