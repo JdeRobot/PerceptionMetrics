@@ -264,6 +264,7 @@ def test_load_image_detection_dataset_yolo(tmp_path):
     assert len(dataset.dataset) == 1
     assert set(dataset.dataset["split"]) == {"val"}
     assert "car" in dataset.ontology
+    assert list(dataset.dataset.index) == ["val_sample"]
 
 
 def test_load_image_detection_dataset_yolo_requires_config(tmp_path):

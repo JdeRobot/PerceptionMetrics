@@ -178,7 +178,7 @@ def load_image_detection_dataset(
 
         yolo_dataset.dataset = yolo_dataset.dataset[
             yolo_dataset.dataset["split"] == split
-        ].reset_index(drop=True)
+        ]
         return yolo_dataset
 
     raise ValueError(f"{dataset_type} image detection dataset is not supported.")
