@@ -177,23 +177,28 @@ class SegmentationMetricsFactory:
             return np.where(denominator > 0, tp / denominator, np.nan)
 
     def get_accuracy(self, per_class: bool = True) -> Union[np.ndarray, float]:
-        """Accuracy = (TP + TN) / (TP + FP + FN + TN)
+        """Accuracy: per-class (TP + TN) / (TP + FP + FN + TN), or global pixel accuracy TP / total_pixels.
 
         :param per_class: Return per class accuracy, defaults to True
         :type per_class: bool, optional
-        :return: Accuracy value (per class if per_class=True, otherwise global)
+        :return: Accuracy value (per class if per_class=True, otherwise global pixel accuracy)
         :rtype: Union[np.ndarray, float]
         """
+        if not per_class:
+            total_pixels = self.confusion_matrix.sum()
+            return (
+                float(self.get_tp(per_class=False) / total_pixels)
+                if total_pixels > 0
+                else math.nan
+            )
+
         tp = self.get_tp(per_class)
         fp = self.get_fp(per_class)
         fn = self.get_fn(per_class)
         tn = self.get_tn(per_class)
         total = tp + fp + fn + tn
 
-        if np.isscalar(total):
-            return float((tp + tn) / total) if total > 0 else math.nan
-        else:
-            return np.where(total > 0, (tp + tn) / total, np.nan)
+        return np.where(total > 0, (tp + tn) / total, np.nan)
 
     def get_f1_score(self, per_class: bool = True) -> Union[np.ndarray, float]:
         """F1-score = 2 * (Precision * Recall) / (Precision + Recall)
