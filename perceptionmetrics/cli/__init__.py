@@ -43,7 +43,7 @@ def get_dataset(
     # Check if required data is available
     if dataset_format == "gaia":
         if dataset_fname is None:
-            raise ValueError("--dataset is required for 'gaia' format")
+            raise ValueError("--dataset_fname is required for 'gaia' format")
 
     elif dataset_format in ["rellis3d", "wildscenes"]:
         if dataset_dir is None:
