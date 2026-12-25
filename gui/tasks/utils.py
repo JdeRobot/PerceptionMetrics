@@ -36,7 +36,6 @@ def browse_folder():
                 ["powershell.exe", "-NoProfile", "-Command", script],
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             folder = result.stdout.strip()
             if folder and is_wsl_env:
@@ -51,7 +50,7 @@ def browse_folder():
         elif sys.platform == "darwin":
             script = 'POSIX path of (choose folder with prompt "Select folder:")'
             result = subprocess.run(
-                ["osascript", "-e", script], capture_output=True, text=True, timeout=30
+                ["osascript", "-e", script], capture_output=True, text=True
             )
             folder = result.stdout.strip()
             return folder if folder else None
@@ -71,14 +70,10 @@ def browse_folder():
                 ],
             ]:
                 try:
-                    result = subprocess.run(
-                        cmd, capture_output=True, text=True, timeout=30
-                    )
+                    result = subprocess.run(cmd, capture_output=True, text=True)
                     if result.returncode == 0 or result.returncode == 1:
                         folder = result.stdout.strip()
                         return folder if folder else None
-                except subprocess.TimeoutExpired:
-                    return None
                 except (FileNotFoundError, Exception):
                     continue
             return None
@@ -105,7 +100,6 @@ def browse_file():
                 ["powershell.exe", "-NoProfile", "-Command", script],
                 capture_output=True,
                 text=True,
-                timeout=30,
             )
             file_path = result.stdout.strip()
             if file_path and is_wsl_env:
@@ -120,7 +114,7 @@ def browse_file():
         elif sys.platform == "darwin":
             script = 'POSIX path of (choose file with prompt "Select file:")'
             result = subprocess.run(
-                ["osascript", "-e", script], capture_output=True, text=True, timeout=30
+                ["osascript", "-e", script], capture_output=True, text=True
             )
             file_path = result.stdout.strip()
             return file_path if file_path else None
@@ -130,14 +124,10 @@ def browse_file():
                 ["kdialog", "--getopenfilename", "--title", "Select file"],
             ]:
                 try:
-                    result = subprocess.run(
-                        cmd, capture_output=True, text=True, timeout=30
-                    )
+                    result = subprocess.run(cmd, capture_output=True, text=True)
                     if result.returncode == 0 or result.returncode == 1:
                         file_path = result.stdout.strip()
                         return file_path if file_path else None
-                except subprocess.TimeoutExpired:
-                    return None
                 except (FileNotFoundError, Exception):
                     continue
             return None
