@@ -63,7 +63,7 @@ def build_dataset(
     try:
         ontology = {}
         for class_data in original_ontology:
-            class_idx, class_name, r, g, b = class_data.split(" ")
+            class_idx, class_name, r, g, b = class_data.split()
             ontology[class_name] = {
                 "idx": int(class_idx),
                 "rgb": (int(r), int(g), int(b)),
@@ -76,7 +76,8 @@ def build_dataset(
     dataset = OrderedDict()
 
     for data_fname in glob(os.path.join(data_dir, "*/*.png")):
-        label_fname = data_fname.replace(data_dir, labels_dir)
+        rel_path = os.path.relpath(data_fname, data_dir)
+        label_fname = os.path.join(labels_dir, rel_path)
         assert os.path.isfile(label_fname), f"Label file not found: {label_fname}"
 
         sample_name, _ = os.path.splitext(os.path.basename(data_fname))
