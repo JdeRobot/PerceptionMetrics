@@ -232,3 +232,14 @@ def test_coco_map_empty_vs_non_empty_class(metrics_factory):
 
     # (AP_Class1 + AP_Class2) / 2  => (1.0 + 0.0) / 2 = 0.5
     assert np.isclose(mAP, 0.5), f"Expected mAP of 0.5, but got {mAP}"
+
+
+@pytest.mark.parametrize("width", range(10, 20))
+def test_compute_coco_map_iou_on_threshold(metrics_factory, width):
+    """A prediction with IoU exactly on a threshold counts as a match there"""
+    gt_boxes = np.array([[0, 0, 20, 1]], dtype=float)
+    pred_boxes = np.array([[0, 0, width, 1]], dtype=float)  # IoU = width / 20
+    metrics_factory.update(gt_boxes, [0], pred_boxes, [0], [0.9])
+
+    # Passes the thresholds 0.5, 0.55, ..., width / 20
+    assert np.isclose(metrics_factory.compute_coco_map(), (width - 9) / 10)
