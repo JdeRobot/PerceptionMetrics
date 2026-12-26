@@ -60,11 +60,24 @@ def test_get_image_mode(tmp_path):
 
 # Test extract_wildcard_matches
 def test_extract_wildcard_matches(tmp_path):
-    (tmp_path / "file1.txt").touch()
-    (tmp_path / "file2.txt").touch()
+    file1 = tmp_path / "file1.txt"
+    file2 = tmp_path / "file2.txt"
+    file1.touch()
+    file2.touch()
     with patch(
         "perceptionmetrics.utils.io.glob",
-        return_value=[str(tmp_path / "file1.txt"), str(tmp_path / "file2.txt")],
+        return_value=[str(file1), str(file2)],
     ):
         matches = extract_wildcard_matches(str(tmp_path / "*.txt"))
-        assert len(matches) == 2
+        assert matches == [("file1",), ("file2",)]
+
+
+def test_extract_wildcard_matches_trailing_wildcard(tmp_path):
+    file1 = tmp_path / "img_001.png"
+    file2 = tmp_path / "img_002.jpg"
+    with patch(
+        "perceptionmetrics.utils.io.glob",
+        return_value=[str(file1), str(file2)],
+    ):
+        matches = extract_wildcard_matches(str(tmp_path / "img_*"))
+        assert matches == [("001.png",), ("002.jpg",)]
