@@ -15,7 +15,7 @@ def read_txt(fname: str) -> List[str]:
     :return: List of lines found in the .txt file
     :rtype: List[str]
     """
-    with open(fname, "r") as f:
+    with open(fname, "r", encoding="utf-8") as f:
         data = f.read().split("\n")
     return [line for line in data if line]
 
@@ -28,7 +28,7 @@ def read_yaml(fname: str) -> dict:
     :return: Dictionary containing YAML file data
     :rtype: dict
     """
-    with open(fname, "r") as f:
+    with open(fname, "r", encoding="utf-8") as f:
         data = yaml.load(f, Loader=yaml.SafeLoader)
     return data
 

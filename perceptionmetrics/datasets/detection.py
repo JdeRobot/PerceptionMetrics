@@ -172,7 +172,7 @@ class ImageDetectionDataset(DetectionDataset):
             if not os.path.isfile(pred_file):
                 raise FileNotFoundError(f"Prediction file not found: {pred_file}")
 
-            with open(pred_file, "r") as f:
+            with open(pred_file, "r", encoding="utf-8") as f:
                 preds = json.load(f)
 
             pred_boxes = [p["bbox"] for p in preds]
