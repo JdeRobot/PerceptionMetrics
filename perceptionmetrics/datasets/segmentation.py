@@ -229,15 +229,21 @@ class ImageSegmentationDataset(SegmentationDataset):
         :type splits: List[str], optional
         :return: Label count for the dataset
         :rtype: np.ndarray
+        :raises ValueError: If any requested split is not present in the dataset
         """
         if splits is None:
             splits = ["train", "val"]
 
+        self._validate_splits(splits)
         df = self.dataset[self.dataset["split"].isin(splits)]
         n_classes = max(c["idx"] for c in self.ontology.values()) + 1
         label_count = np.zeros(n_classes, dtype=np.uint64)
         pbar = tqdm(df["label"], total=len(df))
         for label_fname in pbar:
+            if pd.isna(label_fname) or not label_fname:
+                continue
+            if self.dataset_dir is not None and not os.path.isabs(label_fname):
+                label_fname = os.path.join(self.dataset_dir, label_fname)
             label = self.read_label(label_fname)
             indices, counts = np.unique(label, return_counts=True)
             label_count[indices] += counts.astype(np.uint64)
@@ -577,4 +583,3 @@ class LiDARSegmentationDataset(SegmentationDataset):
         raise NotImplementedError(
             "eval_preds is not yet implemented for LiDARSegmentationDataset"
         )
-
