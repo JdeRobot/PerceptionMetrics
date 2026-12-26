@@ -81,5 +81,4 @@ def extract_wildcard_matches(pattern: str) -> list:
     regex_pattern = re.escape(pattern).replace(r"\*", "(.*?)")
     regex = re.compile(regex_pattern)
     files = glob(pattern)
-    matches = [regex.match(file).groups() for file in files if regex.match(file)]
-    return matches
+    return [m.groups() for file in files if (m := regex.fullmatch(file))]
