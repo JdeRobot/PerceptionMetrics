@@ -244,6 +244,41 @@ class ImageSegmentationDataset(SegmentationDataset):
 
         return label_count
 
+    def _resolve_pred_label_fname(self, label_fname: str, predictions_dir: str) -> str:
+        """Resolve the prediction label path inside ``predictions_dir``.
+
+        If ``label_fname`` is relative, it is joined directly with
+        ``predictions_dir``. If it is absolute and lies within
+        ``self.dataset_dir``, its path relative to ``self.dataset_dir`` is
+        preserved; otherwise, its basename is used so ``predictions_dir`` is
+        never discarded.
+
+        :param label_fname: Ground-truth label filename from the dataset row
+        :type label_fname: str
+        :param predictions_dir: Root directory containing prediction label images
+        :type predictions_dir: str
+        :return: Resolved prediction label file path inside ``predictions_dir``
+        :rtype: str
+        """
+        if not os.path.isabs(label_fname):
+            return os.path.join(predictions_dir, label_fname)
+
+        if self.dataset_dir is not None:
+            abs_dataset_dir = os.path.abspath(self.dataset_dir)
+            abs_label_fname = os.path.abspath(label_fname)
+            try:
+                is_within_dataset_dir = (
+                    os.path.commonpath([abs_dataset_dir, abs_label_fname])
+                    == abs_dataset_dir
+                )
+            except ValueError:
+                is_within_dataset_dir = False
+            if is_within_dataset_dir:
+                rel_label_fname = os.path.relpath(abs_label_fname, abs_dataset_dir)
+                return os.path.join(predictions_dir, rel_label_fname)
+
+        return os.path.join(predictions_dir, os.path.basename(label_fname))
+
     def eval_preds(
         self,
         predictions_dir: str,
@@ -323,8 +358,9 @@ class ImageSegmentationDataset(SegmentationDataset):
             gt = self.read_label(gt_label_fname)
 
             # Read prediction label
-            pred_label_fname = row["label"]
-            pred_label_fname = os.path.join(predictions_dir, pred_label_fname)
+            pred_label_fname = self._resolve_pred_label_fname(
+                row["label"], predictions_dir
+            )
             if not os.path.isfile(pred_label_fname):
                 raise FileNotFoundError(
                     f"Prediction file not found: {pred_label_fname}"
@@ -577,4 +613,3 @@ class LiDARSegmentationDataset(SegmentationDataset):
         raise NotImplementedError(
             "eval_preds is not yet implemented for LiDARSegmentationDataset"
         )
-
