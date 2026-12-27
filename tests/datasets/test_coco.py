@@ -1,6 +1,6 @@
 import json
 
-from perceptionmetrics.datasets.coco import build_coco_dataset
+from perceptionmetrics.datasets.coco import CocoDataset, build_coco_dataset
 
 
 def _write_coco(tmp_path, file_names):
@@ -62,3 +62,14 @@ def test_build_coco_dataset_keeps_samples_with_dots_in_name(tmp_path):
     assert list(dataset["annotation"]) == ["1", "2", "3", "4"]
     assert "IMG_0001_jpg.rf.8b21d04aa9" in dataset.index
     assert "plain" in dataset.index
+
+
+def test_coco_get_label_count(tmp_path):
+    """Count object labels correctly in a COCO dataset."""
+    ann_file, image_dir = _write_coco(tmp_path, ["image1.jpg"])
+
+    dataset = CocoDataset(ann_file, image_dir, split="val")
+
+    label_count = dataset.get_label_count(["val"])
+
+    assert label_count[1] == 1
