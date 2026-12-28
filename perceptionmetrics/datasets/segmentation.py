@@ -203,6 +203,49 @@ class ImageSegmentationDataset(SegmentationDataset):
         # Store dataset as Parquet file containing relative filenames
         self.dataset.to_parquet(os.path.join(outdir, "dataset.parquet"))
 
+    def _get_rgb_lookup(self):
+        """Build or reuse a sorted lookup of RGB colours and class indices."""
+        ontology_entries = []
+
+        for class_data in self.ontology.values():
+            try:
+                rgb = tuple(class_data["rgb"])
+            except (KeyError, TypeError) as exc:
+                raise ValueError(
+                    "Each ontology RGB entry must contain exactly three channels."
+                ) from exc
+
+            if len(rgb) != 3:
+                raise ValueError(
+                    "Each ontology RGB entry must contain exactly three channels."
+                )
+
+            ontology_entries.append((class_data["idx"], rgb))
+
+        # The signature detects changes to the ontology, including in-place edits.
+        signature = tuple(ontology_entries)
+
+        if signature != getattr(self, "_rgb_lookup_signature", None):
+            keys = []
+            indices = []
+
+            for idx, (r, g, b) in ontology_entries:
+                key = (int(r) << 16) | (int(g) << 8) | int(b)
+                keys.append(key)
+                indices.append(idx)
+
+            keys = np.asarray(keys, dtype=np.uint32)
+            indices = np.asarray(indices, dtype=np.uint8)
+
+            # Stable sorting preserves ontology order for duplicate colours.
+            order = np.argsort(keys, kind="stable")
+
+            self._rgb_sorted_keys = keys[order]
+            self._rgb_sorted_indices = indices[order]
+            self._rgb_lookup_signature = signature
+
+        return self._rgb_sorted_keys, self._rgb_sorted_indices
+
     def read_label(self, fname: str) -> np.ndarray:
         """Read label from an image file
 
@@ -213,13 +256,35 @@ class ImageSegmentationDataset(SegmentationDataset):
         """
         if self.is_label_rgb:
             label_rgb = cv2.imread(fname)[:, :, ::-1]
+
+            sorted_keys, sorted_indices = self._get_rgb_lookup()
+
+            # Pack every RGB pixel into a 24-bit integer.
+            pixel_keys = (
+                (label_rgb[:, :, 0].astype(np.uint32) << 16)
+                | (label_rgb[:, :, 1].astype(np.uint32) << 8)
+                | label_rgb[:, :, 2].astype(np.uint32)
+            )
+
+            flat_keys = pixel_keys.ravel()
+
+            # Find the rightmost key <= each pixel key.
+            positions = np.searchsorted(sorted_keys, flat_keys, side="right") - 1
+
+            # A colour is valid only if the key matches exactly.
+            valid_positions = positions >= 0
+            matched = np.zeros(flat_keys.shape, dtype=bool)
+
+            matched[valid_positions] = (
+                sorted_keys[positions[valid_positions]] == flat_keys[valid_positions]
+            )
+
+            # Unknown colours remain zero.
             label = np.zeros(label_rgb.shape[:2], dtype=np.uint8)
-            for class_data in self.ontology.values():
-                idx = class_data["idx"]
-                rgb = list(class_data["rgb"])
-                label[(label_rgb == rgb).all(axis=2)] = idx
+            label.ravel()[matched] = sorted_indices[positions[matched]]
         else:
             label = cv2.imread(fname, 0)  # convert to L
+
         return label
 
     def get_label_count(self, splits: Optional[List[str]] = None):
@@ -577,4 +642,3 @@ class LiDARSegmentationDataset(SegmentationDataset):
         raise NotImplementedError(
             "eval_preds is not yet implemented for LiDARSegmentationDataset"
         )
-
