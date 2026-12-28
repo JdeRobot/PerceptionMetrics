@@ -237,6 +237,7 @@ def test_txt_split_forward_slash_paths_with_backslash_sep(tmp_path, monkeypatch)
 
     orig_join = os.path.join
     orig_isfile = os.path.isfile
+    orig_relpath = ntpath.relpath
 
     def mixed_join(*args):
         if args and str(args[0]) == str(dataset_dir) and len(args) == 2 and "/" in str(args[1]):
@@ -245,7 +246,7 @@ def test_txt_split_forward_slash_paths_with_backslash_sep(tmp_path, monkeypatch)
 
     monkeypatch.setattr(yolo_mod.os.path, "join", mixed_join)
     monkeypatch.setattr(yolo_mod.os.path, "isfile", lambda p: orig_isfile(str(p).replace("\\", "/")))
-    monkeypatch.setattr(yolo_mod.os.path, "relpath", lambda p, start: ntpath.relpath(str(p).replace("/", "\\"), str(start).replace("/", "\\")))
+    monkeypatch.setattr(yolo_mod.os.path, "relpath", lambda p, start: orig_relpath(str(p).replace("/", "\\"), str(start).replace("/", "\\")))
     monkeypatch.setattr(yolo_mod.os.path, "basename", ntpath.basename)
 
     dataset_df, _, _ = build_dataset(yaml_fname, None)
