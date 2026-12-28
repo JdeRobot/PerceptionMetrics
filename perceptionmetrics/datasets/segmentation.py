@@ -246,7 +246,6 @@ class ImageSegmentationDataset(SegmentationDataset):
 
         return self._rgb_sorted_keys, self._rgb_sorted_indices
 
-
     def read_label(self, fname: str) -> np.ndarray:
         """Read label from an image file
 
@@ -270,17 +269,14 @@ class ImageSegmentationDataset(SegmentationDataset):
             flat_keys = pixel_keys.ravel()
 
             # Find the rightmost key <= each pixel key.
-            positions = np.searchsorted(
-                sorted_keys, flat_keys, side="right"
-            ) - 1
+            positions = np.searchsorted(sorted_keys, flat_keys, side="right") - 1
 
             # A colour is valid only if the key matches exactly.
             valid_positions = positions >= 0
             matched = np.zeros(flat_keys.shape, dtype=bool)
 
             matched[valid_positions] = (
-                sorted_keys[positions[valid_positions]]
-                == flat_keys[valid_positions]
+                sorted_keys[positions[valid_positions]] == flat_keys[valid_positions]
             )
 
             # Unknown colours remain zero.
@@ -646,4 +642,3 @@ class LiDARSegmentationDataset(SegmentationDataset):
         raise NotImplementedError(
             "eval_preds is not yet implemented for LiDARSegmentationDataset"
         )
-

@@ -32,10 +32,12 @@ def test_read_rgb_label(tmp_path):
     dataset = _make_dataset(tmp_path, ontology)
 
     rgb_image = np.array(
-        [[
-            [128, 64, 128],
-            [0, 0, 142],
-        ]],
+        [
+            [
+                [128, 64, 128],
+                [0, 0, 142],
+            ]
+        ],
         dtype=np.uint8,
     )
 
