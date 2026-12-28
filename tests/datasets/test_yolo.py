@@ -215,3 +215,39 @@ def test_yolo_dataset_parent_folder_names(tmp_path, parent) -> None:
     boxes, labels = dataset.read_annotation(ann_fname)
     assert boxes == [[40.0, 15.0, 60.0, 35.0]]
     assert labels == [0]
+
+
+def test_txt_split_forward_slash_paths_with_backslash_sep(tmp_path, monkeypatch) -> None:
+    """TXT split files with forward-slash paths resolve on Windows os.sep."""
+    import ntpath  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+    import perceptionmetrics.datasets.yolo as yolo_mod  # noqa: PLC0415
+
+    dataset_dir = tmp_path / "yolo_win"
+    yaml_fname = _write_yolo_dataset(dataset_dir)
+    txt_file = dataset_dir / "test.txt"
+    txt_file.write_text("images/train/img1.jpg\nimages/val/img2.jpg\n")
+
+    yaml_text = Path(yaml_fname).read_text()
+    yaml_text = yaml_text.replace("train: images/train", "test: test.txt")
+    Path(yaml_fname).write_text(yaml_text)
+
+    monkeypatch.setattr(yolo_mod.os, "sep", "\\")
+    monkeypatch.setattr(yolo_mod.os.path, "normpath", ntpath.normpath)
+
+    orig_join = os.path.join
+    orig_isfile = os.path.isfile
+    orig_relpath = ntpath.relpath
+
+    def mixed_join(*args):
+        if args and str(args[0]) == str(dataset_dir) and len(args) == 2 and "/" in str(args[1]):
+            return str(dataset_dir) + "\\" + str(args[1])
+        return orig_join(*args)
+
+    monkeypatch.setattr(yolo_mod.os.path, "join", mixed_join)
+    monkeypatch.setattr(yolo_mod.os.path, "isfile", lambda p: orig_isfile(str(p).replace("\\", "/")))
+    monkeypatch.setattr(yolo_mod.os.path, "relpath", lambda p, start: orig_relpath(str(p).replace("/", "\\"), str(start).replace("/", "\\")))
+    monkeypatch.setattr(yolo_mod.os.path, "basename", ntpath.basename)
+
+    dataset_df, _, _ = build_dataset(yaml_fname, None)
+    assert sorted(dataset_df.index) == ["img1", "img2"]

@@ -116,7 +116,7 @@ def build_dataset(
 
                 for image_rel in image_lines:
                     image_rel = image_rel.replace("./", "")
-                    image_fname = _make_path_abs(image_rel)
+                    image_fname = os.path.normpath(_make_path_abs(image_rel))
 
                     images_dir, labels_dir = (
                         f"{os.sep}images{os.sep}",
