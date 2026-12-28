@@ -1,10 +1,12 @@
 import logging
+import os
 from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
 
 import pandas as pd
 import pytest
-from perceptionmetrics.datasets.yolo import build_dataset  # noqa: E402
+from PIL import Image
+from perceptionmetrics.datasets.yolo import YOLODataset, build_dataset  # noqa: E402
 
 _FAKE_YAML_TRAIN_VAL_ONLY = {
     "path": "/fake/dataset",
@@ -136,3 +138,80 @@ def test_build_dataset(caplog: pytest.LogCaptureFixture) -> None:
     assert "cat" in ontology and "dog" in ontology
     assert ontology["cat"]["idx"] == 0
     assert ontology["dog"]["idx"] == 1
+
+
+def test_build_dataset_keeps_samples_with_dots_in_name() -> None:
+    """Samples whose file names contain extra dots must not collapse into one.
+
+    Roboflow exports name every augmented copy of an image
+    ``<original>_jpg.rf.<hash>.jpg``, so the part before the first dot is the
+    same for all of them.
+    """
+    labels = [
+        "/fake/dataset/labels/val/IMG_0001_jpg.rf.3f9a1c7e2b.txt",
+        "/fake/dataset/labels/val/IMG_0001_jpg.rf.8b21d04aa9.txt",
+        "/fake/dataset/labels/val/IMG_0002_jpg.rf.1a2b3c4d5e.txt",
+    ]
+    dataset, _, _ = _make_patched_build_dataset(
+        _FAKE_YAML_TRAIN_VAL_ONLY, {"val": labels}
+    )
+
+    assert len(dataset) == 3
+    assert "IMG_0001_jpg.rf.3f9a1c7e2b" in dataset.index
+    assert "IMG_0001_jpg.rf.8b21d04aa9" in dataset.index
+
+    # Plain file names keep the same sample name as before
+    dataset, _, _ = _make_patched_build_dataset(
+        _FAKE_YAML_TRAIN_VAL_ONLY, {"val": ["/fake/dataset/labels/val/img1.txt"]}
+    )
+    assert list(dataset.index) == ["img1"]
+
+
+def _write_yolo_dataset(dataset_dir) -> str:
+    """Write a small YOLO dataset to disk and return its YAML path.
+
+    :param dataset_dir: Directory where the dataset is created
+    :type dataset_dir: pathlib.Path
+    :return: Path to the dataset YAML file
+    :rtype: str
+    """
+    for split, sample in [("train", "img1"), ("val", "img2")]:
+        (dataset_dir / "images" / split).mkdir(parents=True)
+        (dataset_dir / "labels" / split).mkdir(parents=True)
+        Image.new("RGB", (100, 50)).save(
+            dataset_dir / "images" / split / f"{sample}.jpg"
+        )
+        (dataset_dir / "labels" / split / f"{sample}.txt").write_text(
+            "0 0.5 0.5 0.2 0.4\n"
+        )
+
+    yaml_fname = dataset_dir / "data.yaml"
+    yaml_fname.write_text(
+        f"path: {dataset_dir}\ntrain: images/train\nval: images/val\n"
+        "names:\n  0: cat\n"
+    )
+    return str(yaml_fname)
+
+
+@pytest.mark.parametrize("parent", ["drone_images", "my_labels"])
+def test_yolo_dataset_parent_folder_names(tmp_path, parent) -> None:
+    """Only the dataset's own images/labels folders must be swapped.
+
+    A parent folder whose name contains "images" or "labels" must not be
+    rewritten when looking up the matching labels or image file.
+    """
+    dataset_dir = tmp_path / parent / "mydata"
+    yaml_fname = _write_yolo_dataset(dataset_dir)
+
+    dataset = YOLODataset(yaml_fname, None)
+    assert sorted(dataset.dataset.index) == ["img1", "img2"]
+    assert dataset.dataset.loc["img2", "annotation"] == os.path.join(
+        "labels", "val", "img2.txt"
+    )
+
+    ann_fname = os.path.join(
+        dataset.dataset_dir, dataset.dataset.loc["img2", "annotation"]
+    )
+    boxes, labels = dataset.read_annotation(ann_fname)
+    assert boxes == [[40.0, 15.0, 60.0, 35.0]]
+    assert labels == [0]
