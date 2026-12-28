@@ -136,3 +136,37 @@ def test_get_ontology_conversion_lut():
     }
     with pytest.raises(AssertionError):
         uc.get_ontology_conversion_lut(old_ontology, incompatible_new_ontology)
+
+
+# To verify that class indices above 255 don't wrap around in the LUT
+@pytest.mark.parametrize(
+    "new_names, translation",
+    [
+        (("car", "tree"), None),
+        (("vehicle", "plant"), {"car": "vehicle", "tree": "plant"}),
+    ],
+)
+def test_get_ontology_conversion_lut_large_indices(new_names, translation):
+    old_ontology = {"car": {"idx": 0}, "tree": {"idx": 1}}
+    new_ontology = {new_names[0]: {"idx": 255}, new_names[1]: {"idx": 300}}
+
+    lut = uc.get_ontology_conversion_lut(old_ontology, new_ontology, translation)
+    assert lut.tolist() == [255, 300]
+
+
+# To verify that the requested LUT type is only changed when indices don't fit
+def test_get_ontology_conversion_lut_dtype():
+    old_ontology = {"car": {"idx": 0}}
+    small_ontology = {"car": {"idx": 255}}
+    large_ontology = {"car": {"idx": 256}}
+
+    lut = uc.get_ontology_conversion_lut(old_ontology, small_ontology)
+    assert lut.dtype == np.uint8
+
+    lut = uc.get_ontology_conversion_lut(old_ontology, large_ontology)
+    assert lut.dtype == np.uint16
+
+    lut = uc.get_ontology_conversion_lut(
+        old_ontology, large_ontology, lut_dtype=np.uint32
+    )
+    assert lut.dtype == np.uint32
