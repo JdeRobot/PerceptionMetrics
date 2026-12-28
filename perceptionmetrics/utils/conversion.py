@@ -71,7 +71,7 @@ def get_ontology_conversion_lut(
     :type ontology_translation: Optional[dict], optional
     :param classes_to_remove: Classes to be removed from the old ontology, defaults to None
     :type classes_to_remove: Optional[List[str]], optional
-    :param lut_dtype: Type for the ontology conversion LUT, defaults to np.uint8
+    :param lut_dtype: Type for the ontology conversion LUT, defaults to np.uint8. If the new ontology indices don't fit, a larger type is used
     :type lut_dtype: Optional[np.dtype], optional
     :return: numpy array associating old and new ontology indices
     :rtype: np.ndarray
@@ -79,6 +79,9 @@ def get_ontology_conversion_lut(
     classes_to_remove = [] if classes_to_remove is None else classes_to_remove
 
     max_idx = max(class_data["idx"] for class_data in old_ontology.values())
+    max_new_idx = max(class_data["idx"] for class_data in new_ontology.values())
+    # Use a larger type if needed, otherwise large indices would silently overflow
+    lut_dtype = np.promote_types(lut_dtype, np.min_scalar_type(max_new_idx))
     lut = np.zeros((max_idx + 1), dtype=lut_dtype)
     if ontology_translation is not None:
         # Deleting requested classes from ontology translation
