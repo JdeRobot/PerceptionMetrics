@@ -159,3 +159,24 @@ def test_cityscapes_read_label(tmp_path) -> None:
     label = dataset.read_label(str(label_path))
 
     assert np.array_equal(label, expected)
+
+
+def test_build_dataset_removes_only_trailing_image_suffix(tmp_path) -> None:
+    """Verify repeated image_suffix substrings in the filename stem are preserved."""
+    repeated_name = "seq_leftImg8bit.png_000001"
+    img_dir = (
+        tmp_path / "leftImg8bit_trainvaltest" / "leftImg8bit" / "val" / "frankfurt"
+    )
+    lbl_dir = tmp_path / "gtFine" / "val" / "frankfurt"
+    img_dir.mkdir(parents=True)
+    lbl_dir.mkdir(parents=True)
+
+    img_path = img_dir / f"{repeated_name}_leftImg8bit.png"
+    lbl_path = lbl_dir / f"{repeated_name}_gtFine_labelIds.png"
+    img_path.write_bytes(b"img")
+    lbl_path.write_bytes(b"lbl")
+
+    dataset, _ = build_dataset(val_dataset_root=str(tmp_path))
+
+    assert list(dataset.keys()) == [repeated_name]
+    assert dataset[repeated_name][1] == str(lbl_path.resolve())
