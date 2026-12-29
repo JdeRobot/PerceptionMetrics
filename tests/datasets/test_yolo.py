@@ -193,12 +193,12 @@ def _write_yolo_dataset(dataset_dir) -> str:
     return str(yaml_fname)
 
 
-@pytest.mark.parametrize("parent", ["drone_images", "my_labels"])
+@pytest.mark.parametrize("parent", ["drone_images", "my_labels", "export-[v2]"])
 def test_yolo_dataset_parent_folder_names(tmp_path, parent) -> None:
-    """Only the dataset's own images/labels folders must be swapped.
+    """Treat parent folder names literally when resolving labels.
 
-    A parent folder whose name contains "images" or "labels" must not be
-    rewritten when looking up the matching labels or image file.
+    :param tmp_path: Temporary directory for the dataset.
+    :param parent: Folder containing a directory keyword or glob metacharacters.
     """
     dataset_dir = tmp_path / parent / "mydata"
     yaml_fname = _write_yolo_dataset(dataset_dir)

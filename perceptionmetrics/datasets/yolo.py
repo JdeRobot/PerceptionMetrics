@@ -1,5 +1,5 @@
 from typing import OrderedDict
-from glob import glob
+from glob import escape, glob
 import logging
 import os
 from typing import Tuple, List, Optional
@@ -145,7 +145,7 @@ def build_dataset(
                 if not os.path.isdir(labels_dir):
                     continue
 
-                for label_fname in glob(os.path.join(labels_dir, "*.txt")):
+                for label_fname in glob(os.path.join(escape(labels_dir), "*.txt")):
                     label_basename = os.path.basename(label_fname)
                     image_basename = label_basename.replace(".txt", f".{im_ext}")
                     image_fname = os.path.join(sp, image_basename)
