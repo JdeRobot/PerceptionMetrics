@@ -130,7 +130,7 @@ def build_dataset(
             city = os.path.basename(os.path.dirname(image_fname))
             image_basename = os.path.basename(image_fname)
 
-            sample_name = image_basename.replace(image_suffix, "")
+            sample_name = image_basename.removesuffix(image_suffix)
 
             label_basename = f"{sample_name}{label_suffix}"
 
