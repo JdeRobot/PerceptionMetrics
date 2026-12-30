@@ -139,6 +139,27 @@ class ImageDetectionDataset(DetectionDataset):
             for cls_name in ignored_classes:
                 ignored_label_indices.append(self.ontology[cls_name]["idx"])
 
+        # Predictions are filtered once they are in the evaluation ontology, so the
+        # ignored GT classes may need to be translated too
+        ignored_pred_indices = ignored_label_indices
+        if (
+            ignored_classes
+            and lut_ontology is not None
+            and translation_direction == "dataset_to_model"
+        ):
+            ignored_targets = set()
+            evaluated_targets = set()
+            for gt_name, pred_name in ontology_translation.items():
+                if gt_name in ignored_classes:
+                    ignored_targets.add(pred_name)
+                else:
+                    evaluated_targets.add(pred_name)
+            # A prediction class shared with a non-ignored GT class is still evaluated
+            ignored_pred_indices = [
+                pred_ontology[name]["idx"]
+                for name in ignored_targets - evaluated_targets
+            ]
+
         # Init metrics
         metrics_factory = um.DetectionMetricsFactory(num_classes=n_classes)
 
@@ -193,6 +214,13 @@ class ImageDetectionDataset(DetectionDataset):
                     gt_labels = lut_ontology[gt_labels]
                 else:
                     pred_labels = lut_ontology[pred_labels]
+
+            # Drop predictions of ignored classes, their GT has already been removed
+            if ignored_pred_indices:
+                valid_mask = ~np.isin(pred_labels, ignored_pred_indices)
+                pred_boxes = pred_boxes[valid_mask]
+                pred_labels = pred_labels[valid_mask]
+                pred_scores = pred_scores[valid_mask]
 
             metrics_factory.update(
                 gt_boxes, gt_labels, pred_boxes, pred_labels, pred_scores
