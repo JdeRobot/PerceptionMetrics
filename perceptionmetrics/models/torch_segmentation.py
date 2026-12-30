@@ -652,6 +652,7 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
         model: torch.nn.Module,
         model_cfg: dict,
         measure_processing_time: bool = False,
+        ignore_index: Optional[List[int]] = None,
     ) -> Tuple[Tuple[torch.Tensor, Optional[torch.Tensor], List[str]], Optional[dict]]:
         """Perform inference for a sample
 
@@ -663,10 +664,20 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
         :type model_cfg: dict
         :param measure_processing_time: whether to measure processing time, defaults to False
         :type measure_processing_time: bool, optional
+        :param ignore_index: List of class indices to ignore during inference, defaults to None. Not supported by Open3D-ML models.
+        :type ignore_index: Optional[List[int]], optional
         :return: tuple of (predictions, labels, names) and processing time dictionary (if measured)
         :rtype: Tuple[Tuple[torch.Tensor, Optional[torch.Tensor], List[str]], Optional[dict]]
+        :raises ValueError: If ignore_index is set for an Open3D-ML model
         """
-        return self._inference(sample, model, model_cfg, measure_processing_time)
+        kwargs = {"measure_processing_time": measure_processing_time}
+
+        if not self.model_format.startswith("o3d"):
+            kwargs["ignore_index"] = ignore_index
+        elif ignore_index is not None:
+            raise ValueError("ignore_index is not supported by Open3D-ML models")
+
+        return self._inference(sample, model, model_cfg, **kwargs)
 
     def predict(
         self,
@@ -692,7 +703,9 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
         sample = self._get_sample(
             points_fname, self.model_cfg, has_intensity=has_intensity
         )
-        result, _, _ = self.inference(sample, self.model, self.model_cfg, ignore_index)
+        result, _, _ = self.inference(
+            sample, self.model, self.model_cfg, ignore_index=ignore_index
+        )
         result = result.squeeze().cpu().numpy()
 
         if return_sample:
