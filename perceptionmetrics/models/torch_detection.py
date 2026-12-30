@@ -9,6 +9,7 @@ from PIL import Image
 import torch
 from torch.utils.data import DataLoader, Dataset
 from torchvision.transforms import v2 as transforms
+
 try:
     from torchvision import tv_tensors
 except ImportError:
@@ -140,6 +141,17 @@ def get_computational_cost(
     return pd.DataFrame.from_dict(result)
 
 
+def _collate_detection_batch(batch):
+    """Group detection samples without stacking variable-sized targets.
+
+    Defined at module level so DataLoader workers can import it when spawned.
+
+    :param batch: Sequence of (sample ID, image, target) tuples.
+    :return: Tuple of sample IDs, images and targets, each grouped as a tuple.
+    """
+    return tuple(zip(*batch))
+
+
 class ImageDetectionTorchDataset(Dataset):
     """Dataset for image detection PyTorch models
 
@@ -258,7 +270,9 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
                 model_type = "compiled"
             except Exception:
                 try:
-                    loaded = torch.load(model, map_location=self.device, weights_only=False)
+                    loaded = torch.load(
+                        model, map_location=self.device, weights_only=False
+                    )
                     # Handle Ultralytics/YOLO-style dict checkpoints
                     if isinstance(loaded, dict):
                         candidate = loaded.get("ema") or loaded.get("model")
@@ -483,9 +497,7 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
             torch_dataset,
             batch_size=self.model_cfg.get("batch_size", 1),
             num_workers=num_workers,
-            collate_fn=lambda batch: tuple(
-                zip(*batch)
-            ),  # handles variable-size targets
+            collate_fn=_collate_detection_batch,
         )
 
         # Get iou_threshold from model config, default to 0.5 if not present
