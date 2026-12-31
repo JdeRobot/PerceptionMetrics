@@ -3,6 +3,7 @@ from glob import glob
 import os
 
 import click
+import pandas as pd
 from tqdm import tqdm
 
 from perceptionmetrics.cli import REGISTRY as cli_registry
@@ -182,11 +183,14 @@ def batch(command, jobs_cfg):
         result["job_id"] = job_id
         result = result.set_index("job_id", append=True)
 
-        # Write result to output file incrementally
-        if not os.path.isfile(out_fname):
-            result.to_csv(out_fname, mode="w", header=True)
-        else:
-            result.to_csv(out_fname, mode="a", header=False)
+        # Write result to output file incrementally. Classes may differ between jobs, so
+        # columns are matched by name instead of appending rows by position
+        if os.path.isfile(out_fname):
+            previous = pd.read_csv(
+                out_fname, index_col=[0, 1], float_precision="round_trip"
+            )
+            result = pd.concat([previous, result])
+        result.to_csv(out_fname)
 
 
 if __name__ == "__main__":
