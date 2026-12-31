@@ -1,6 +1,6 @@
 import json
 
-from perceptionmetrics.datasets.coco import build_coco_dataset
+from perceptionmetrics.datasets.coco import CocoDataset, build_coco_dataset
 
 
 def _write_coco(tmp_path, file_names):
@@ -62,3 +62,31 @@ def test_build_coco_dataset_keeps_samples_with_dots_in_name(tmp_path):
     assert list(dataset["annotation"]) == ["1", "2", "3", "4"]
     assert "IMG_0001_jpg.rf.8b21d04aa9" in dataset.index
     assert "plain" in dataset.index
+
+
+def test_read_annotation_skips_crowd_regions(tmp_path):
+    """Crowd annotations (iscrowd=1) must not be returned as ground truth.
+
+    :param tmp_path: pytest temporary directory
+    :type tmp_path: pathlib.Path
+    """
+    ann_file, image_dir = _write_coco(tmp_path, ["a.jpg"])
+    data = json.loads(open(ann_file).read())
+    data["annotations"].append(
+        {
+            "id": 2,
+            "image_id": 1,
+            "category_id": 1,
+            "bbox": [30, 10, 20, 20],
+            "area": 400,
+            "iscrowd": 1,
+        }
+    )
+    with open(ann_file, "w") as f:
+        json.dump(data, f)
+
+    dataset = CocoDataset(ann_file, image_dir, split="val")
+    boxes, category_indices = dataset.read_annotation("1")
+
+    assert boxes == [[8, 8, 24, 24]]
+    assert category_indices == [1]
