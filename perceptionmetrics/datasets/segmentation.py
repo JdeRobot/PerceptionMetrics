@@ -355,6 +355,7 @@ class ImageSegmentationDataset(SegmentationDataset):
                 sample_csv = os.path.join(
                     predictions_dir, row["split"], f"{sample_name}.csv"
                 )
+                os.makedirs(os.path.dirname(sample_csv), exist_ok=True)
                 sample_df.to_csv(sample_csv)
 
         return um.get_metrics_dataframe(metrics_factory, eval_ontology)
