@@ -145,6 +145,9 @@ class CocoDataset(ImageDetectionDataset):
         The COCO object maintains an internal index that allows for very fast
         annotation retrieval without needing a separate cache.
 
+        Annotations with ``iscrowd=1`` are skipped, as in the official COCO
+        evaluation.
+
         :param fname: str (image_id in string form)
         :return: Tuple of (boxes, category_indices)
         """
@@ -161,6 +164,10 @@ class CocoDataset(ImageDetectionDataset):
 
         boxes, category_indices = [], []
         for ann in anns:
+            # Crowd regions are ignored in COCO evaluation, so they are not
+            # returned as ground truth objects
+            if ann.get("iscrowd", 0):
+                continue
             x, y, w, h = ann["bbox"]
             boxes.append([x, y, x + w, y + h])
             category_indices.append(ann["category_id"])
