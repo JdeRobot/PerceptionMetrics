@@ -45,13 +45,11 @@ def resize_image(
     old_h = old_size[0]
     old_w = old_size[1]
 
-    h, w = (old_h, old_w)
+    h, w = (height, width)
     if width is None:
         w = int((height / old_h) * old_w)
-        h = height
     if height is None:
         h = int((width / old_w) * old_h)
-        w = width
 
     h = (h / closest_divisor) * closest_divisor
     w = (w / closest_divisor) * closest_divisor
