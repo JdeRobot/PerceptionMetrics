@@ -1,4 +1,5 @@
 import json
+from unittest.mock import MagicMock
 import warnings
 
 import numpy as np
@@ -106,6 +107,8 @@ def test_get_eval_lut_ontology_invalid_direction():
 # can be reopened by name (an open NamedTemporaryFile cannot, on Windows)
 def test_lidar_get_computational_cost_dummy_cloud():
     torch = pytest.importorskip("torch")
+    if isinstance(torch, MagicMock):
+        pytest.skip("real torch required")
     from perceptionmetrics.models.torch_segmentation import (
         TorchLiDARSegmentationModel,
     )
