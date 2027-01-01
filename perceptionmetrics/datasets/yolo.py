@@ -90,14 +90,16 @@ def build_dataset(
 
         def _add_to_dataset(image_fname: str, label_fname: str, split: str) -> None:
             """Add a sample to the dataset DataFrame"""
-            if os.path.isfile(image_fname) and os.path.isfile(label_fname):
+            if os.path.isfile(image_fname):
                 # splitext, not split("."): Roboflow exports name files like
                 # "IMG_0001_jpg.rf.<hash>.jpg", and cutting at the first dot gives
                 # every augmented copy the same key, so all but one get dropped
                 sample_name = os.path.splitext(os.path.basename(image_fname))[0]
                 dataset[sample_name] = (
                     os.path.relpath(image_fname, dataset_dir),
-                    os.path.relpath(label_fname, dataset_dir),
+                    os.path.relpath(label_fname, dataset_dir)
+                    if os.path.isfile(label_fname)
+                    else None,
                     split,
                 )
 
@@ -142,13 +144,11 @@ def build_dataset(
                         dataset_dir, "labels", os.path.basename(sp)
                     )
 
-                if not os.path.isdir(labels_dir):
-                    continue
-
-                for label_fname in glob(os.path.join(labels_dir, "*.txt")):
-                    label_basename = os.path.basename(label_fname)
-                    image_basename = label_basename.replace(".txt", f".{im_ext}")
-                    image_fname = os.path.join(sp, image_basename)
+                for image_fname in sorted(glob(os.path.join(sp, f"*.{im_ext}"))):
+                    label_basename = (
+                        os.path.splitext(os.path.basename(image_fname))[0] + ".txt"
+                    )
+                    label_fname = os.path.join(labels_dir, label_basename)
 
                     _add_to_dataset(image_fname, label_fname, split)
 
@@ -197,6 +197,9 @@ class YOLODataset(ImageDetectionDataset):
         :type image_size: Optional[Tuple[int, int]]
         :return: Tuple of (boxes, category_indices)
         """
+        if not fname or not os.path.isfile(fname):
+            return [], []
+
         label = uio.read_txt(fname)
         image_fname = fname.replace(".txt", f".{self.im_ext}")
         image_dir, image_basename = os.path.split(image_fname)

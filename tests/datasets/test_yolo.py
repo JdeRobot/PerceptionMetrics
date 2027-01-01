@@ -215,3 +215,21 @@ def test_yolo_dataset_parent_folder_names(tmp_path, parent) -> None:
     boxes, labels = dataset.read_annotation(ann_fname)
     assert boxes == [[40.0, 15.0, 60.0, 35.0]]
     assert labels == [0]
+
+
+def test_build_dataset_keeps_unlabelled_background_images(tmp_path) -> None:
+    """Images without a label file are background images, not broken samples.
+
+    They must stay in the dataset so false positives on them are counted,
+    with no annotation instead of being silently dropped.
+    """
+    yaml_fname = _write_yolo_dataset(tmp_path)
+    Image.new("RGB", (100, 50)).save(tmp_path / "images" / "val" / "bg.jpg")
+
+    dataset, _, _ = build_dataset(yaml_fname, None)
+
+    assert sorted(dataset.index) == ["bg", "img1", "img2"]
+    assert dataset.loc["bg", "annotation"] is None
+
+    yolo = YOLODataset(yaml_fname, None)
+    assert yolo.read_annotation(None) == ([], [])
