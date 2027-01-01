@@ -881,11 +881,14 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
             size=(num_points, 3 + int(has_intensity)),
         ).astype(np.float32)
 
-        # Store in a secure temporary .bin file
-        with tempfile.NamedTemporaryFile(suffix=".bin") as tmp_file:
-            dummy_points.tofile(tmp_file.name)
+        # Store in a secure temporary .bin file. Use a temporary directory
+        # rather than reopening an open NamedTemporaryFile by name, which
+        # raises PermissionError on Windows.
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_fname = os.path.join(tmp_dir, "points.bin")
+            dummy_points.tofile(tmp_fname)
             sample = self._get_sample(
-                tmp_file.name, self.model_cfg, has_intensity=has_intensity
+                tmp_fname, self.model_cfg, has_intensity=has_intensity
             )
 
         # Get model size if possible
@@ -918,7 +921,7 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
             inference_times.append(end_time - start_time)
 
         result = {
-            "input_shape": ["x".join(map(str, ut.get_data_shape(dummy_points)))],
+            "input_shape": ["x".join(map(str, dummy_points.shape))],
             "n_params": [sum(p.numel() for p in self.model.parameters())],
             "size_mb": [size_mb],
             "inference_time_s": [np.mean(inference_times)],

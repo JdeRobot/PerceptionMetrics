@@ -1,4 +1,5 @@
 import json
+from unittest.mock import MagicMock
 import warnings
 
 import numpy as np
@@ -100,3 +101,30 @@ def test_get_eval_lut_ontology_invalid_direction():
 
     with pytest.raises(ValueError, match="Invalid translation direction"):
         model.get_eval_lut_ontology(ontology, None, "sideways")
+
+
+# To verify that LiDAR computational cost writes its dummy cloud to a file that
+# can be reopened by name (an open NamedTemporaryFile cannot, on Windows)
+def test_lidar_get_computational_cost_dummy_cloud():
+    torch = pytest.importorskip("torch")
+    if isinstance(torch, MagicMock):
+        pytest.skip("real torch required")
+    from perceptionmetrics.models.torch_segmentation import (
+        TorchLiDARSegmentationModel,
+    )
+
+    model = TorchLiDARSegmentationModel.__new__(TorchLiDARSegmentationModel)
+    model.model = torch.nn.Linear(4, 2)
+    model.model_cfg = {}
+    model.model_format = "dummy"
+    model.model_fname = None
+    model.device = torch.device("cpu")
+    model._get_sample = lambda fname, cfg, has_intensity: np.fromfile(
+        fname, np.float32
+    )
+    model._inference = lambda sample, *args: sample
+
+    result = model.get_computational_cost(num_points=100, runs=1, warm_up_runs=0)
+
+    assert result["input_shape"].iloc[0] == "100x3"
+    assert result["n_params"].iloc[0] == 10
