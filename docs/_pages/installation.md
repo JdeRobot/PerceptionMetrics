@@ -84,6 +84,8 @@ Install your deep learning framework of preference in your environment. We have 
 
 If you are using LiDAR, Open3D currently requires `torch==2.2*`.
 
+TorchScript models need `torch<2.16`: PyTorch 2.16 removed `torch.jit.load`, so TorchScript files cannot be loaded with newer versions. Native PyTorch checkpoints still work.
+
 And it's done! You can check the `examples` directory for inspiration and run some of the scripts provided either by activating the created environment using `poetry shell` or directly running `poetry run python examples/<some_python_script.py>`.
 
 ### Additional environments

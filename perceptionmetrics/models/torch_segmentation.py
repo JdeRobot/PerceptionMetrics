@@ -224,13 +224,9 @@ class TorchImageSegmentationModel(segmentation_model.ImageSegmentationModel):
         if isinstance(model, str):
             assert os.path.isfile(model), "TorchScript Model file not found"
             model_fname = model
-            try:
-                model = torch.jit.load(model, map_location=self.device)
-                model_type = "compiled"
-            except:
+            model, model_type = ut.load_torch_model(model, self.device)
+            if model_type == "native":
                 print("Model is not a TorchScript model. Loading as a PyTorch module.")
-                model = torch.load(model, map_location=self.device)
-                model_type = "native"
         # Otherwise, check that it is a PyTorch module
         elif isinstance(model, torch.nn.Module):
             model_fname = None
@@ -610,13 +606,9 @@ class TorchLiDARSegmentationModel(segmentation_model.LiDARSegmentationModel):
         if isinstance(model, str):
             assert os.path.isfile(model), "TorchScript Model file not found"
             model_fname = model
-            try:
-                model = torch.jit.load(model, map_location=self.device)
-                model_type = "compiled"
-            except Exception:
+            model, model_type = ut.load_torch_model(model, self.device)
+            if model_type == "native":
                 print("Model is not a TorchScript model. Loading as a PyTorch module.")
-                model = torch.load(model, map_location=self.device)
-                model_type = "native"
 
         # Otherwise, check that it is a PyTorch module
         elif isinstance(model, torch.nn.Module):
