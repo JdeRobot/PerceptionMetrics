@@ -1,8 +1,52 @@
-from typing import Tuple, Union
+from typing import Optional, Tuple, Union
 
 import torch
 import torch.nn.functional as F
 from torchvision.transforms import v2 as transforms
+
+
+def load_torch_model(
+    model_fname: str, device, weights_only: Optional[bool] = None
+) -> Tuple[object, str]:
+    """Load a TorchScript or native PyTorch model from a file.
+
+    Tries TorchScript first, then falls back to a native checkpoint, as the
+    model wrappers did individually before. PyTorch 2.16 removed
+    ``torch.jit.load``, so on newer versions a TorchScript archive fails in
+    ``torch.load`` instead; that case gets an error that says what to do
+    rather than the raw archive message. Native checkpoints still load.
+
+    :param model_fname: Filename of the model to load
+    :type model_fname: str
+    :param device: Device to load the model onto
+    :type device: torch.device
+    :param weights_only: Passed to ``torch.load`` for native checkpoints
+        when set; left at the PyTorch default otherwise
+    :type weights_only: Optional[bool]
+    :return: Tuple of (loaded model or checkpoint, "compiled" or "native")
+    :rtype: Tuple[object, str]
+    :raises RuntimeError: If the file is a TorchScript archive but this
+        PyTorch version has no ``torch.jit.load``
+    """
+    jit_load = getattr(getattr(torch, "jit", None), "load", None)
+    if jit_load is not None:
+        try:
+            return jit_load(model_fname, map_location=device), "compiled"
+        except Exception:
+            pass  # Not a TorchScript model; try a native checkpoint below.
+
+    load_kwargs = {} if weights_only is None else {"weights_only": weights_only}
+    try:
+        return torch.load(model_fname, map_location=device, **load_kwargs), "native"
+    except RuntimeError as e:
+        if jit_load is None and "TorchScript" in str(e):
+            raise RuntimeError(
+                "This is a TorchScript model, but torch.jit.load was removed "
+                f"in PyTorch 2.16 (you have torch {torch.__version__}). "
+                "Install torch<2.16 to load TorchScript models, or use a "
+                "native PyTorch checkpoint instead."
+            ) from e
+        raise
 
 
 def data_to_device(

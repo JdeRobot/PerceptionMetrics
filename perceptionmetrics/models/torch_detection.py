@@ -23,6 +23,7 @@ from perceptionmetrics.utils.torch import (
     get_device_info,
     get_resize_args,
     inverse_transform_boxes,
+    load_torch_model,
     pad_to_closest_divisor,
 )
 
@@ -254,31 +255,29 @@ class TorchImageDetectionModel(detection_model.ImageDetectionModel):
             assert os.path.isfile(model), "Torch model file not found"
             model_fname = model
             try:
-                model = torch.jit.load(model, map_location=self.device)
-                model_type = "compiled"
-            except Exception:
-                try:
-                    loaded = torch.load(model, map_location=self.device, weights_only=False)
-                    # Handle Ultralytics/YOLO-style dict checkpoints
-                    if isinstance(loaded, dict):
-                        candidate = loaded.get("ema") or loaded.get("model")
-                        if candidate is None or not hasattr(candidate, "forward"):
-                            raise ValueError(
-                                """
-                                The loaded .pt file is a dictionary but doesn't contain a valid model under keys 'model' or 'ema'. Please export to TorchScript for better compatibility.
-                                """
-                            )
-                        model = candidate
-                    else:
-                        model = loaded
-                    model_type = "native"
-                # Fallback for missing Ultralytics dependency
-                except (ModuleNotFoundError, AttributeError) as e:
-                    raise ImportError(
-                        f"Failed to load native .pt model. This often happens if the 'ultralytics' "
-                        f"library is missing or incompatible. \nOriginal error: {e}\n"
-                        f"SUGGESTION: 'pip install ultralytics' or export your model to TorchScript."
-                    ) from e
+                loaded, model_type = load_torch_model(
+                    model, self.device, weights_only=False
+                )
+            # Fallback for missing Ultralytics dependency
+            except (ModuleNotFoundError, AttributeError) as e:
+                raise ImportError(
+                    f"Failed to load native .pt model. This often happens if the 'ultralytics' "
+                    f"library is missing or incompatible. \nOriginal error: {e}\n"
+                    f"SUGGESTION: 'pip install ultralytics' or use a TorchScript "
+                    f"model with torch<2.16."
+                ) from e
+            # Handle Ultralytics/YOLO-style dict checkpoints
+            if model_type == "native" and isinstance(loaded, dict):
+                candidate = loaded.get("ema") or loaded.get("model")
+                if candidate is None or not hasattr(candidate, "forward"):
+                    raise ValueError(
+                        """
+                        The loaded .pt file is a dictionary but doesn't contain a valid model under keys 'model' or 'ema'. Please export to TorchScript for better compatibility.
+                        """
+                    )
+                model = candidate
+            else:
+                model = loaded
 
         # Init parent class
         super().__init__(model, model_type, model_cfg, ontology_fname, model_fname)
